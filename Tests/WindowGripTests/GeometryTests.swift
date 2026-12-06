@@ -303,5 +303,121 @@ final class GeometryTests: XCTestCase {
         spin(0.3)
         XCTAssertFalse(panel.isVisible)
     }
+
+    func testStandardZonesMatchTheBuiltInLayouts() {
+        for edge in SnapEdge.allCases {
+            let zones = SnapZones.standard
+            XCTAssertEqual(zones.layouts(for: edge, includingAlternates: true), edge.layouts, "\(edge)")
+            XCTAssertEqual(zones[edge].layout, edge.layouts[edge.defaultIndex], "\(edge)")
+        }
+    }
+
+    func testDisabledZonesFallBackOrStaySilent() {
+        let display = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        var enabled = Set(SnapEdge.allCases)
+        enabled.remove(.topLeft)
+        XCTAssertEqual(SnapEdge.at(CGPoint(x: 3, y: 3), in: display, distance: 20, enabled: enabled), .top)
+        enabled.remove(.top)
+        XCTAssertEqual(SnapEdge.at(CGPoint(x: 3, y: 3), in: display, distance: 20, enabled: enabled), .left)
+        XCTAssertNil(SnapEdge.at(CGPoint(x: 700, y: 3), in: display, distance: 20, enabled: enabled))
+        XCTAssertEqual(SnapEdge.at(CGPoint(x: 1437, y: 3), in: display, distance: 20, enabled: enabled), .topRight)
+    }
+
+    func testCustomZoneChangesQuickSnapAndPicker() throws {
+        var zones = SnapZones.standard
+        zones[.top].layout = .top
+        zones[.top].alternates = [.left, .fill]
+        zones[.bottomRight].enabled = false
+        let displays = trackerDisplays()
+
+        let quick = DisplayGeometry.quickTarget(
+            at: CGPoint(x: 700, y: 3), in: displays, distance: 20, seams: true, zones: zones
+        )
+        XCTAssertEqual(quick?.layout, .top)
+        XCTAssertEqual(
+            DisplayGeometry.quickTarget(at: CGPoint(x: 1430, y: 897), in: displays, distance: 20, seams: true, zones: zones)?.layout,
+            .bottom, "a disabled corner falls back to the nearer edge"
+        )
+        XCTAssertEqual(
+            DisplayGeometry.quickTarget(at: CGPoint(x: 1437, y: 885), in: displays, distance: 20, seams: true, zones: zones)?.layout,
+            .right
+        )
+
+        var tracker = SnapTracker(displays: displays, distance: 20, seams: true, showsPicker: true, zones: zones)
+        tracker.update(at: CGPoint(x: 700, y: 3))
+        let candidate = try XCTUnwrap(tracker.candidate)
+        // Ordered left to right on screen; fill and top half share a center, larger first.
+        XCTAssertEqual(candidate.layouts, [.left, .fill, .top])
+        XCTAssertEqual(candidate.target.layout, .top)
+        tracker.update(at: CGPoint(x: 700 - PickerMetrics.item.width, y: 3))
+        XCTAssertEqual(tracker.candidate?.target.layout, .fill)
+    }
+
+    func testWithoutThePickerOnlyTheQuickSnapLayoutApplies() {
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: false)
+        tracker.update(at: CGPoint(x: 700, y: 3))
+        XCTAssertEqual(tracker.candidate?.layouts, [.fill])
+        XCTAssertNil(tracker.candidate?.menuFrame)
+        tracker.update(at: CGPoint(x: 900, y: 3))
+        XCTAssertEqual(tracker.candidate?.target.layout, .fill)
+
+        var zones = SnapZones.standard
+        zones[.left].alternates = []
+        var single = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: true, zones: zones)
+        single.update(at: CGPoint(x: 3, y: 450))
+        XCTAssertEqual(single.candidate?.layouts, [.left])
+        XCTAssertNil(single.candidate?.menuFrame, "a one-layout picker isn't shown")
+    }
+
+    func testZoneSettingsPersistAndKeepTheQuickSnapLayoutInThePicker() throws {
+        let suite = "WindowGripTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let settings = SettingsModel(defaults: defaults)
+        XCTAssertEqual(settings.zones, .standard)
+        settings.setZone(.top, layout: .topLeft)
+        settings.setZone(.top, offers: .topLeft, false)
+        settings.setZone(.top, offers: .fill, false)
+        settings.setZone(.bottomLeft, enabled: false)
+        XCTAssertTrue(settings.zones[.top].alternates.contains(.topLeft), "the quick-snap layout can't be removed")
+        XCTAssertFalse(settings.zones[.top].alternates.contains(.fill))
+
+        let reloaded = SettingsModel(defaults: defaults)
+        XCTAssertEqual(reloaded.zones, settings.zones)
+        XCTAssertFalse(reloaded.zones[.bottomLeft].enabled)
+        reloaded.resetZones()
+        XCTAssertEqual(SettingsModel(defaults: defaults).zones, .standard)
+
+        defaults.set(Data("not json".utf8), forKey: "snapZones")
+        XCTAssertEqual(SettingsModel(defaults: defaults).zones, .standard)
+    }
+
+    @MainActor
+    func testRenderSettingsSnapshot() throws {
+        guard let dir = ProcessInfo.processInfo.environment["WINDOWGRIP_RENDER_DIR"] else {
+            throw XCTSkip("Set WINDOWGRIP_RENDER_DIR to render the settings window")
+        }
+        _ = NSApplication.shared
+        let suite = "WindowGripTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsModel(defaults: defaults)
+        settings.setStatus(.active)
+        settings.setZone(.bottomLeft, enabled: false)
+        settings.setZone(.top, offers: .left, false)
+
+        let host = NSHostingView(rootView: SettingsView(settings: settings) {})
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 600, height: 1180), styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+        try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("settings.png"))
+    }
 }
 

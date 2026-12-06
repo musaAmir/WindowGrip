@@ -41,20 +41,24 @@ struct DisplayGeometry: Equatable {
     // With `seams` off, a side shared with another display never snaps, so
     // windows pass between displays cleanly.
     func edge(
-        at pointer: CGPoint, among displays: [DisplayGeometry], distance: CGFloat, seams: Bool
+        at pointer: CGPoint, among displays: [DisplayGeometry], distance: CGFloat, seams: Bool,
+        enabled: Set<SnapEdge> = Set(SnapEdge.allCases)
     ) -> SnapEdge? {
         let walls = seams ? DisplayWalls.all : walls(at: pointer, among: displays)
-        return SnapEdge.at(pointer, in: frame, walls: walls, distance: distance)
+        return SnapEdge.at(pointer, in: frame, walls: walls, distance: distance, enabled: enabled)
     }
 
     static func quickTarget(
-        at pointer: CGPoint, in displays: [DisplayGeometry], distance: CGFloat, seams: Bool
+        at pointer: CGPoint, in displays: [DisplayGeometry], distance: CGFloat, seams: Bool,
+        zones: SnapZones = .standard
     ) -> SnapTarget? {
         guard let display = display(at: pointer, in: displays),
-              let edge = display.edge(at: pointer, among: displays, distance: distance, seams: seams) else {
+              let edge = display.edge(
+                at: pointer, among: displays, distance: distance, seams: seams, enabled: zones.enabledEdges
+              ) else {
             return nil
         }
-        let layout = edge.layouts[edge.defaultIndex]
+        let layout = zones[edge].layout
         return SnapTarget(layout: layout, frame: layout.frame(in: display.visibleFrame))
     }
 }
@@ -63,15 +67,17 @@ struct SnapCandidate: Equatable {
     let display: DisplayGeometry
     let edge: SnapEdge
     let anchor: CGPoint
+    let layouts: [SnapLayout]
+    let defaultIndex: Int
     var index: Int
     var menuFrame: CGRect?
 
     var metrics: PickerMetrics {
-        PickerMetrics(count: edge.layouts.count, vertical: edge.isVertical)
+        PickerMetrics(count: layouts.count, vertical: edge.isVertical)
     }
 
     var target: SnapTarget {
-        let layout = edge.layouts[index]
+        let layout = layouts[index]
         return SnapTarget(layout: layout, frame: layout.frame(in: display.visibleFrame))
     }
 }
@@ -85,20 +91,27 @@ struct SnapTracker {
     let distance: CGFloat
     let seams: Bool
     let showsPicker: Bool
+    let zones: SnapZones
     private(set) var candidate: SnapCandidate?
 
-    init(displays: [DisplayGeometry], distance: CGFloat, seams: Bool, showsPicker: Bool) {
+    init(
+        displays: [DisplayGeometry], distance: CGFloat, seams: Bool, showsPicker: Bool,
+        zones: SnapZones = .standard
+    ) {
         self.displays = displays
         self.distance = distance
         self.seams = seams
         self.showsPicker = showsPicker
+        self.zones = zones
     }
 
     mutating func clear() { candidate = nil }
 
     mutating func update(at pointer: CGPoint) {
         guard let display = DisplayGeometry.display(at: pointer, in: displays) else { candidate = nil; return }
-        let zone = display.edge(at: pointer, among: displays, distance: distance, seams: seams)
+        let zone = display.edge(
+            at: pointer, among: displays, distance: distance, seams: seams, enabled: zones.enabledEdges
+        )
 
         if var current = candidate, current.display == display {
             // Hovering a tile always picks it.
@@ -112,11 +125,12 @@ struct SnapTracker {
             if !entersCorner, keeps(current, at: pointer) {
                 if current.edge.isCorner {
                     if current.edge.zone(in: display.frame, distance: distance).contains(pointer) {
-                        current.index = current.edge.defaultIndex
+                        current.index = current.defaultIndex
                     }
                 } else if current.edge.isNear(pointer, in: display.frame, tolerance: distance + Self.exitTolerance) {
                     current.index = current.edge.selection(
-                        at: pointer, from: current.anchor, itemLength: current.metrics.itemLength
+                        at: pointer, from: current.anchor, itemLength: current.metrics.itemLength,
+                        defaultIndex: current.defaultIndex, count: current.layouts.count
                     )
                 }
                 candidate = current
@@ -125,8 +139,14 @@ struct SnapTracker {
         }
 
         guard let zone else { candidate = nil; return }
-        var next = SnapCandidate(display: display, edge: zone, anchor: pointer, index: zone.defaultIndex)
-        if showsPicker { next.menuFrame = pickerFrame(for: next) }
+        let layouts = zones.layouts(for: zone, includingAlternates: showsPicker)
+        let defaultIndex = layouts.firstIndex(of: zones[zone].layout) ?? 0
+        var next = SnapCandidate(
+            display: display, edge: zone, anchor: pointer, layouts: layouts, defaultIndex: defaultIndex,
+            index: defaultIndex
+        )
+        // A picker with a single layout has nothing to choose.
+        if layouts.count > 1 { next.menuFrame = pickerFrame(for: next) }
         candidate = next
     }
 
@@ -145,7 +165,7 @@ struct SnapTracker {
     private func pickerFrame(for candidate: SnapCandidate) -> CGRect {
         let edge = candidate.edge
         let visible = candidate.display.visibleFrame.insetBy(dx: 10, dy: 10)
-        let placed = candidate.metrics.frame(centering: edge.defaultIndex, on: candidate.anchor)
+        let placed = candidate.metrics.frame(centering: candidate.defaultIndex, on: candidate.anchor)
         var x = placed.minX
         var y = placed.minY
         if edge.isVertical {
@@ -191,7 +211,7 @@ final class SnapGuide {
         target = candidate.target
         panels.showPreview(candidate.target.frame)
         guard let frame = candidate.menuFrame else { panels.hidePicker(); return }
-        panels.showPicker(frame: frame, layouts: candidate.edge.layouts, selected: candidate.index, metrics: candidate.metrics)
+        panels.showPicker(frame: frame, layouts: candidate.layouts, selected: candidate.index, metrics: candidate.metrics)
     }
 }
 
@@ -353,7 +373,7 @@ struct LayoutPicker: View {
             }
             .frame(width: metrics.tilesSize.width, height: metrics.tilesSize.height)
 
-            Text(layouts[min(max(selected, 0), layouts.count - 1)].rawValue)
+            Text(layouts[min(max(selected, 0), layouts.count - 1)].title)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.primary)
                 .lineLimit(1)

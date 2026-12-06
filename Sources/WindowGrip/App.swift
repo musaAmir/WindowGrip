@@ -74,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             let window = NSWindow(
-                contentRect: CGRect(x: 0, y: 0, width: 526, height: 510),
+                contentRect: CGRect(x: 0, y: 0, width: 600, height: 620),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered, defer: false
             )
@@ -82,10 +82,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.titleVisibility = .hidden
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(rootView: view)
-            window.setContentSize(NSSize(width: 526, height: 510))
-            window.contentMinSize = NSSize(width: 465, height: 400)
+            window.setContentSize(NSSize(width: 600, height: 620))
+            window.contentMinSize = NSSize(width: 560, height: 420)
             window.center()
             window.setFrameAutosaveName("WindowGripSettings")
+            // A frame saved by an older, narrower version would clip the zone rows.
+            if let size = window.contentView?.frame.size, size.width < window.contentMinSize.width {
+                window.setContentSize(NSSize(width: 600, height: max(size.height, 620)))
+            }
             settingsWindow = window
         }
         NSApp.activate()

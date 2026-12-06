@@ -52,16 +52,22 @@ struct ResizeAnchor {
     }
 }
 
-enum SnapLayout: String, CaseIterable {
-    case fill = "Fill"
-    case left = "Left half"
-    case right = "Right half"
-    case top = "Top half"
-    case bottom = "Bottom half"
-    case topLeft = "Upper-left quarter"
-    case topRight = "Upper-right quarter"
-    case bottomLeft = "Lower-left quarter"
-    case bottomRight = "Lower-right quarter"
+enum SnapLayout: String, CaseIterable, Codable {
+    case fill, left, right, top, bottom, topLeft, topRight, bottomLeft, bottomRight
+
+    var title: String {
+        switch self {
+        case .fill: "Fill"
+        case .left: "Left half"
+        case .right: "Right half"
+        case .top: "Top half"
+        case .bottom: "Bottom half"
+        case .topLeft: "Upper-left quarter"
+        case .topRight: "Upper-right quarter"
+        case .bottomLeft: "Lower-left quarter"
+        case .bottomRight: "Lower-right quarter"
+        }
+    }
 
     func frame(in bounds: CGRect) -> CGRect {
         let leftWidth = floor(bounds.width / 2)
@@ -101,9 +107,22 @@ enum SnapLayout: String, CaseIterable {
     }
 }
 
-enum SnapEdge: Equatable {
+enum SnapEdge: String, CaseIterable, Codable {
     case top, left, right, bottom
     case topLeft, topRight, bottomLeft, bottomRight
+
+    var title: String {
+        switch self {
+        case .top: "Top edge"
+        case .left: "Left edge"
+        case .right: "Right edge"
+        case .bottom: "Bottom edge"
+        case .topLeft: "Top-left corner"
+        case .topRight: "Top-right corner"
+        case .bottomLeft: "Bottom-left corner"
+        case .bottomRight: "Bottom-right corner"
+        }
+    }
 
     // Corners stay a little larger than the edge band so they're easy to hit.
     static func cornerSize(for distance: CGFloat) -> CGFloat {
@@ -111,9 +130,11 @@ enum SnapEdge: Equatable {
     }
 
     // `distance` is how close to an edge the pointer must be. `walls` lists
-    // the sides that can snap; leave out a side to ignore it.
+    // the sides that can snap; leave out a side to ignore it. A zone missing
+    // from `enabled` is skipped, so a disabled corner falls back to its edge.
     static func at(
-        _ pointer: CGPoint, in screen: CGRect, walls: DisplayWalls = .all, distance: CGFloat = 7
+        _ pointer: CGPoint, in screen: CGRect, walls: DisplayWalls = .all, distance: CGFloat = 7,
+        enabled: Set<SnapEdge> = Set(allCases)
     ) -> Self? {
         let edge = distance
         let corner = cornerSize(for: distance)
@@ -122,15 +143,17 @@ enum SnapEdge: Equatable {
         let top = walls.contains(.top) ? pointer.y - screen.minY : .infinity
         let bottom = walls.contains(.bottom) ? screen.maxY - pointer.y : .infinity
 
-        if left <= corner && top <= corner && min(left, top) <= edge { return .topLeft }
-        if right <= corner && top <= corner && min(right, top) <= edge { return .topRight }
-        if left <= corner && bottom <= corner && min(left, bottom) <= edge { return .bottomLeft }
-        if right <= corner && bottom <= corner && min(right, bottom) <= edge { return .bottomRight }
-        if top <= edge { return .top }
-        if left <= edge { return .left }
-        if right <= edge { return .right }
-        if bottom <= edge { return .bottom }
-        return nil
+        func near(_ a: CGFloat, _ b: CGFloat) -> Bool { a <= corner && b <= corner && min(a, b) <= edge }
+        let corners: [(SnapEdge, Bool)] = [
+            (.topLeft, near(left, top)), (.topRight, near(right, top)),
+            (.bottomLeft, near(left, bottom)), (.bottomRight, near(right, bottom))
+        ]
+        if let corner = corners.first(where: { $0.1 && enabled.contains($0.0) }) { return corner.0 }
+        // Near a disabled corner both sides can qualify; take the closer one.
+        let sides: [(SnapEdge, CGFloat)] = [(.top, top), (.left, left), (.right, right), (.bottom, bottom)]
+        return sides
+            .filter { $0.1 <= edge && enabled.contains($0.0) }
+            .min { $0.1 < $1.1 }?.0
     }
 
     // A slightly wider exit zone keeps the preview steady when the pointer
@@ -191,6 +214,7 @@ enum SnapEdge: Equatable {
         }
     }
 
+    // The built-in layouts for each zone, used until the user changes them.
     var layouts: [SnapLayout] {
         switch self {
         case .top: [.left, .fill, .right]
@@ -212,10 +236,12 @@ enum SnapEdge: Equatable {
         }
     }
 
-    func selection(at pointer: CGPoint, from anchor: CGPoint, itemLength: CGFloat) -> Int {
+    func selection(
+        at pointer: CGPoint, from anchor: CGPoint, itemLength: CGFloat, defaultIndex: Int? = nil, count: Int? = nil
+    ) -> Int {
         let displacement = isVertical ? pointer.y - anchor.y : pointer.x - anchor.x
         let steps = Int((displacement / itemLength).rounded())
-        return min(max(defaultIndex + steps, 0), layouts.count - 1)
+        return min(max((defaultIndex ?? self.defaultIndex) + steps, 0), (count ?? layouts.count) - 1)
     }
 }
 

@@ -74,6 +74,8 @@ final class SettingsModel: ObservableObject {
         CGFloat(min(max(snapDistance, Self.snapDistanceRange.lowerBound), Self.snapDistanceRange.upperBound))
     }
 
+    @Published private(set) var zones: SnapZones
+
     @Published var raiseWindow: Bool {
         didSet { defaults.set(raiseWindow, forKey: "raiseWindow"); didChange?() }
     }
@@ -102,6 +104,40 @@ final class SettingsModel: ObservableObject {
         snapBetweenDisplays = defaults.bool(forKey: "snapBetweenDisplays")
         raiseWindow = defaults.bool(forKey: "raiseWindow")
         paused = defaults.bool(forKey: "paused")
+        zones = defaults.data(forKey: "snapZones")
+            .flatMap { try? JSONDecoder().decode(SnapZones.self, from: $0) } ?? .standard
+    }
+
+    func setZone(_ edge: SnapEdge, enabled: Bool) {
+        updateZones { $0[edge].enabled = enabled }
+    }
+
+    // The quick-snap layout is always part of the zone's picker.
+    func setZone(_ edge: SnapEdge, layout: SnapLayout) {
+        updateZones {
+            $0[edge].layout = layout
+            $0[edge].alternates.insert(layout)
+        }
+    }
+
+    func setZone(_ edge: SnapEdge, offers layout: SnapLayout, _ offered: Bool) {
+        guard layout != zones[edge].layout else { return }
+        updateZones {
+            if offered { $0[edge].alternates.insert(layout) } else { $0[edge].alternates.remove(layout) }
+        }
+    }
+
+    func resetZones() {
+        updateZones { $0 = .standard }
+    }
+
+    private func updateZones(_ change: (inout SnapZones) -> Void) {
+        var updated = zones
+        change(&updated)
+        guard updated != zones else { return }
+        zones = updated
+        if let data = try? JSONEncoder().encode(updated) { defaults.set(data, forKey: "snapZones") }
+        didChange?()
     }
 
     func chord(for mode: GestureMode) -> CGEventFlags {

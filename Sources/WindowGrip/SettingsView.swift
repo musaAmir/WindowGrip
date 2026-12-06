@@ -11,6 +11,7 @@ struct SettingsView: View {
                 if settings.status == .needsAccessibility || settings.status == .unavailable { permission }
                 shortcuts
                 snapping
+                zones
             }
             .padding(26)
         }
@@ -183,6 +184,88 @@ struct SettingsView: View {
         }
     }
 
+    private static let edges: [SnapEdge] = [.top, .bottom, .left, .right]
+    private static let corners: [SnapEdge] = [.topLeft, .topRight, .bottomLeft, .bottomRight]
+
+    private var zones: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Snap zones")
+                    .font(.headline)
+                Spacer()
+                Button("Restore Defaults") { settings.resetZones() }
+                    .controlSize(.small)
+                    .disabled(settings.zones == .standard)
+            }
+            Text("Choose which edges and corners snap, where a quick release puts the window, and which layouts each picker offers.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(spacing: 0) {
+                ForEach(Self.edges, id: \.self) { zoneRow($0) }
+                Divider().padding(.vertical, 4)
+                ForEach(Self.corners, id: \.self) { zoneRow($0) }
+            }
+            .padding(.vertical, 6)
+            .background(cardBackground, in: RoundedRectangle(cornerRadius: 10))
+        }
+        .disabled(!settings.snapping)
+    }
+
+    private func zoneRow(_ edge: SnapEdge) -> some View {
+        let zone = settings.zones[edge]
+        let offered = settings.zones.layouts(for: edge, includingAlternates: true)
+        return HStack(spacing: 10) {
+            ZoneGlyph(edge: edge)
+                .frame(width: 26, height: 18)
+                .foregroundStyle(zone.enabled ? Color.primary : Color.secondary.opacity(0.5))
+                .accessibilityHidden(true)
+            Text(edge.title)
+                .fontWeight(.medium)
+                .foregroundStyle(zone.enabled ? .primary : .secondary)
+            Spacer(minLength: 6)
+
+            Picker("Snaps to", selection: Binding(
+                get: { settings.zones[edge].layout },
+                set: { settings.setZone(edge, layout: $0) }
+            )) {
+                ForEach(SnapLayout.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .labelsHidden()
+            .frame(width: 162)
+            .help("Where the window goes when you release at the \(edge.title.lowercased())")
+
+            Menu {
+                Section("Layouts in this picker") {
+                    ForEach(SnapLayout.allCases, id: \.self) { layout in
+                        Toggle(layout.title, isOn: Binding(
+                            get: { offered.contains(layout) },
+                            set: { settings.setZone(edge, offers: layout, $0) }
+                        ))
+                        .disabled(layout == zone.layout)
+                    }
+                }
+            } label: {
+                Text(offered.count == 1 ? "No picker" : "\(offered.count) layouts")
+            }
+            .fixedSize()
+            .frame(width: 96, alignment: .leading)
+            .disabled(!settings.layoutPicker)
+            .help("Layouts shown in the picker at the \(edge.title.lowercased())")
+
+            Toggle("Snap at the \(edge.title.lowercased())", isOn: Binding(
+                get: { settings.zones[edge].enabled },
+                set: { settings.setZone(edge, enabled: $0) }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+    }
+
     private var cardBackground: Color {
         Color.primary.opacity(0.045)
     }
@@ -200,5 +283,33 @@ struct SettingsView: View {
         }
         .toggleStyle(.switch)
         .controlSize(.small)
+    }
+}
+
+// A small display outline with the zone filled in.
+private struct ZoneGlyph: View {
+    let edge: SnapEdge
+
+    var body: some View {
+        Canvas { context, size in
+            let bounds = CGRect(origin: .zero, size: size).insetBy(dx: 0.75, dy: 0.75)
+            context.stroke(Path(roundedRect: bounds, cornerRadius: 3), with: .foreground, lineWidth: 1.5)
+            let inner = bounds.insetBy(dx: 2.5, dy: 2.5)
+            let band: CGFloat = 3
+            let corner = CGSize(width: inner.width * 0.32, height: inner.height * 0.42)
+            let zone: CGRect
+            switch edge {
+            case .top: zone = CGRect(x: inner.minX, y: inner.minY, width: inner.width, height: band)
+            case .bottom: zone = CGRect(x: inner.minX, y: inner.maxY - band, width: inner.width, height: band)
+            case .left: zone = CGRect(x: inner.minX, y: inner.minY, width: band, height: inner.height)
+            case .right: zone = CGRect(x: inner.maxX - band, y: inner.minY, width: band, height: inner.height)
+            case .topLeft: zone = CGRect(origin: inner.origin, size: corner)
+            case .topRight: zone = CGRect(x: inner.maxX - corner.width, y: inner.minY, width: corner.width, height: corner.height)
+            case .bottomLeft: zone = CGRect(x: inner.minX, y: inner.maxY - corner.height, width: corner.width, height: corner.height)
+            case .bottomRight:
+                zone = CGRect(x: inner.maxX - corner.width, y: inner.maxY - corner.height, width: corner.width, height: corner.height)
+            }
+            context.fill(Path(roundedRect: zone, cornerRadius: 1), with: .foreground)
+        }
     }
 }

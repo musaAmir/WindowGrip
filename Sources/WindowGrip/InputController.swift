@@ -234,7 +234,8 @@ final class InputController {
             guard canResize, !active.displays.isEmpty else { return }
             let tracker = SnapTracker(
                 displays: active.displays, distance: self.settings.snapDistanceValue,
-                seams: self.settings.snapBetweenDisplays, showsPicker: self.settings.layoutPicker
+                seams: self.settings.snapBetweenDisplays, showsPicker: self.settings.layoutPicker,
+                zones: self.settings.zones
             )
             let guide = SnapGuide(panels: self.panels, tracker: tracker)
             active.guide = guide
@@ -250,7 +251,8 @@ final class InputController {
         } else if active.canSnap {
             target = DisplayGeometry.quickTarget(
                 at: active.pointer, in: active.displays,
-                distance: settings.snapDistanceValue, seams: settings.snapBetweenDisplays
+                distance: settings.snapDistanceValue, seams: settings.snapBetweenDisplays,
+                zones: settings.zones
             )
         } else {
             target = nil

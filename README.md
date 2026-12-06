@@ -27,6 +27,8 @@ Open WindowGrip’s settings and enable it under **System Settings → Privacy &
   | Corner | That quarter | The quarter and its two adjacent halves |
   | Bottom | Bottom half | Lower-left quarter, bottom half, lower-right quarter |
 
+  These are the defaults. Under **Snap zones** in settings you can turn each edge and corner on or off, choose where a quick release puts the window, and choose which layouts its picker offers. A disabled corner falls back to the nearer edge.
+
   Sides shared with another display snap like outer edges, so a middle display's sides work too. Dragging a window across to the next display briefly shows a preview, and releasing within the snap distance snaps it there. Turn off **Snap at edges between displays** to move windows across without previews.
 
   If you use hot corners, reaching the exact corner during a drag can also trigger them. A larger snap distance lets you snap to a corner without reaching it.
