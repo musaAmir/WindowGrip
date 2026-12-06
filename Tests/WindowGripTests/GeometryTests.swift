@@ -358,8 +358,8 @@ final class GeometryTests: XCTestCase {
         zones[.top].picker = []
         var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, zones: zones)
         tracker.update(at: CGPoint(x: 700, y: 3))
-        XCTAssertEqual(tracker.candidate?.layouts, [])
-        XCTAssertNil(tracker.candidate?.menuFrame)
+        XCTAssertEqual(tracker.candidate?.layouts, [.fill])
+        XCTAssertNil(tracker.candidate?.menuFrame, "a picker with just the quick-snap layout isn't shown")
         XCTAssertEqual(tracker.candidate?.target?.layout, .fill)
         tracker.update(at: CGPoint(x: 900, y: 3))
         XCTAssertEqual(tracker.candidate?.target?.layout, .fill)
@@ -393,16 +393,45 @@ final class GeometryTests: XCTestCase {
         XCTAssertNil(tracker.candidate?.target)
     }
 
-    func testQuickSnapNeedNotBeInThePicker() throws {
+    func testQuickSnapLayoutAlwaysShowsInThePicker() throws {
         var zones = SnapZones.standard
         zones[.top].picker = [.left, .right]
         var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, zones: zones)
         tracker.update(at: CGPoint(x: 700, y: 3))
         let candidate = try XCTUnwrap(tracker.candidate)
-        XCTAssertEqual(candidate.layouts, [.left, .right], "fill isn't forced into the picker")
+        XCTAssertEqual(candidate.layouts, [.left, .fill, .right])
         XCTAssertEqual(candidate.target?.layout, .fill)
         tracker.update(at: CGPoint(x: 700 + PickerMetrics.item.width, y: 3))
         XCTAssertEqual(tracker.candidate?.target?.layout, .right)
+    }
+
+    // The saved settings from the bug report: bottom edge set to Center, with
+    // only Bottom half left in its picker.
+    func testSavedCenterQuickSnapIsOfferedAndStaysSelectedThroughDrift() throws {
+        let saved = """
+        {"zones":["bottom",{"enabled":true,"layout":"center","alternates":["bottom"]}],"centerScale":0.8}
+        """
+        let zones = try JSONDecoder().decode(SnapZones.self, from: Data(saved.utf8))
+        XCTAssertEqual(zones[.bottom].picker, [.bottom, .center])
+
+        let displays = trackerDisplays()
+        var tracker = SnapTracker(displays: displays, distance: 44, seams: true, zones: zones)
+        tracker.update(at: CGPoint(x: 700, y: 870))
+        let candidate = try XCTUnwrap(tracker.candidate)
+        XCTAssertEqual(candidate.layouts, [.center, .bottom])
+        XCTAssertNotNil(candidate.menuFrame)
+        XCTAssertEqual(candidate.target?.layout, .center)
+        XCTAssertEqual(candidate.target?.frame, CGRect(x: 144, y: 105, width: 1152, height: 640))
+        // Drifting sideways while settling at the edge keeps Center.
+        tracker.update(at: CGPoint(x: 720, y: 890))
+        XCTAssertEqual(tracker.candidate?.target?.layout, .center)
+        // Sliding a full tile picks Bottom half.
+        tracker.update(at: CGPoint(x: 700 + PickerMetrics.item.width, y: 890))
+        XCTAssertEqual(tracker.candidate?.target?.layout, .bottom)
+        XCTAssertEqual(
+            DisplayGeometry.quickTarget(at: CGPoint(x: 700, y: 890), in: displays, distance: 44, seams: true, zones: zones)?.layout,
+            .center
+        )
     }
 
     func testZoneWithNothingToApplyActsAsOff() {
@@ -452,9 +481,13 @@ final class GeometryTests: XCTestCase {
         for layout in SnapLayout.allCases { settings.setZone(.right, offers: layout, false) }
         settings.setZone(.bottomLeft, enabled: false)
         settings.setCenterScale(0.6)
-        XCTAssertEqual(settings.zones[.top].layout, .fill)
+        // Unchecking the quick-snap layout leaves quick snap at None.
+        XCTAssertNil(settings.zones[.top].layout)
         XCTAssertEqual(settings.zones[.top].picker, [.left, .center, .right])
         XCTAssertFalse(settings.zones[.right].isActive)
+        // Choosing a quick-snap layout adds it to the picker.
+        settings.setZone(.bottom, layout: .center)
+        XCTAssertEqual(settings.zones[.bottom].picker, [.bottomLeft, .bottom, .bottomRight, .center])
 
         let reloaded = SettingsModel(defaults: defaults)
         XCTAssertEqual(reloaded.zones, settings.zones)

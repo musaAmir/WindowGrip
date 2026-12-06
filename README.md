@@ -27,7 +27,7 @@ Open WindowGrip’s settings and enable it under **System Settings → Privacy &
   | Corner | That quarter | The quarter and its two adjacent halves |
   | Bottom | Bottom half | Lower-left quarter, bottom half, lower-right quarter |
 
-  These are the defaults. In the snap zone list you can turn each edge and corner on or off, choose where a quick release puts the window (or **None**), and choose which layouts its picker offers (or none). A zone with nothing to apply acts as if it's off, and a disabled corner falls back to the nearer edge. **Center** puts the window in the middle of the display at the size set by **Center size** (75% by default).
+  These are the defaults. In the snap zone list you can turn each edge and corner on or off, choose which layouts its picker offers, and choose which of them is selected when you arrive and applied on a quick release (or **None**). Choosing a quick-snap layout adds it to the picker; unchecking it sets quick snap to None. A zone with nothing to apply acts as if it's off, and a disabled corner falls back to the nearer edge. **Center** puts the window in the middle of the display at the size set by **Center size** (75% by default).
 
   Sides shared with another display snap like outer edges, so a middle display's sides work too. Dragging a window across to the next display briefly shows a preview, and releasing within the snap distance snaps it there. Turn off **Snap at edges between displays** to move windows across without previews.
 

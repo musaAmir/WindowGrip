@@ -1,14 +1,32 @@
 import CoreGraphics
 
-// What one edge or corner does. Every part is optional: a zone can have a
-// quick-snap layout, a picker, both, or neither.
+// What one edge or corner does: the layouts its picker offers, and which of
+// them a quick release applies. Every part is optional.
 struct SnapZone: Codable, Equatable {
     var enabled: Bool
-    // Where a quick release puts the window. `nil` means nothing happens
-    // unless a layout is chosen in the picker.
+    // The picker's preselected layout, applied on a quick release. `nil`
+    // means nothing happens unless a layout is chosen in the picker. It's
+    // always one of `picker`.
     var layout: SnapLayout?
     // The layouts the zone's picker offers.
     var picker: Set<SnapLayout>
+
+    init(enabled: Bool, layout: SnapLayout?, picker: Set<SnapLayout>) {
+        self.enabled = enabled
+        self.layout = layout
+        self.picker = picker.union([layout].compactMap { $0 })
+    }
+
+    // Earlier versions could save a quick-snap layout missing from the
+    // picker; add it so it shows up as a tile.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            enabled: try container.decode(Bool.self, forKey: .enabled),
+            layout: try container.decodeIfPresent(SnapLayout.self, forKey: .layout),
+            picker: try container.decode(Set<SnapLayout>.self, forKey: .picker)
+        )
+    }
 
     // Saved as "alternates" by earlier versions.
     private enum CodingKeys: String, CodingKey {
@@ -61,7 +79,9 @@ struct SnapZones: Codable, Equatable {
     // The picker's layouts, ordered along the edge so sliding moves through
     // them in the direction they sit on screen.
     func pickerLayouts(for edge: SnapEdge) -> [SnapLayout] {
-        SnapLayout.allCases.filter(self[edge].picker.contains).sorted { Self.precedes($0, $1, along: edge) }
+        let zone = self[edge]
+        let offered = zone.picker.union([zone.layout].compactMap { $0 })
+        return SnapLayout.allCases.filter(offered.contains).sorted { Self.precedes($0, $1, along: edge) }
     }
 
     private static func standardZone(_ edge: SnapEdge) -> SnapZone {

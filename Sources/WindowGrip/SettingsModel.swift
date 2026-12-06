@@ -106,13 +106,23 @@ final class SettingsModel: ObservableObject {
         updateZones { $0[edge].enabled = enabled }
     }
 
+    // Choosing a quick-snap layout adds it to the zone's picker.
     func setZone(_ edge: SnapEdge, layout: SnapLayout?) {
-        updateZones { $0[edge].layout = layout }
+        updateZones {
+            $0[edge].layout = layout
+            if let layout { $0[edge].picker.insert(layout) }
+        }
     }
 
+    // Removing the quick-snap layout from the picker leaves quick snap at None.
     func setZone(_ edge: SnapEdge, offers layout: SnapLayout, _ offered: Bool) {
         updateZones {
-            if offered { $0[edge].picker.insert(layout) } else { $0[edge].picker.remove(layout) }
+            if offered {
+                $0[edge].picker.insert(layout)
+            } else {
+                $0[edge].picker.remove(layout)
+                if $0[edge].layout == layout { $0[edge].layout = nil }
+            }
         }
     }
 

@@ -196,7 +196,7 @@ struct SettingsView: View {
 
             if settings.snapping {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Choose what each edge and corner does when you release there, and which layouts its picker offers. Any of them can be left empty.")
+                    Text("Choose the layouts each edge and corner offers, and which one is selected when you arrive. Any of them can be left empty.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -266,7 +266,7 @@ struct SettingsView: View {
             .labelsHidden()
             .frame(width: 162)
             .disabled(!zone.enabled)
-            .help("Where the window goes when you release at the \(edge.title.lowercased())")
+            .help("The layout selected when the picker opens, applied if you release right away. Choosing one adds it to the picker.")
 
             Menu {
                 Section("Layouts in this picker") {
