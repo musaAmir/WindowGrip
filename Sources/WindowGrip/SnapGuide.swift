@@ -361,7 +361,7 @@ final class PreviewView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let outer = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 12, yRadius: 12)
-        NSColor(white: 0.32, alpha: 0.3).setFill()
+        NSColor(white: 0.12, alpha: 0.42).setFill()
         outer.fill()
         NSColor(white: 1, alpha: 0.28).setStroke()
         outer.lineWidth = 1
