@@ -196,9 +196,19 @@ final class SnapGuide {
 }
 
 final class SnapPanels {
-    private var preview: NSPanel?
-    private var picker: NSPanel?
+    // Short enough that the preview still feels immediate.
+    private enum Motion {
+        static let appear: TimeInterval = 0.16
+        static let morph: TimeInterval = 0.14
+        static let disappear: TimeInterval = 0.1
+    }
+
+    private(set) var preview: NSPanel?
+    private(set) var picker: NSPanel?
     private var pickerContent: NSHostingView<LayoutPicker>?
+    // Panels that should be on screen. A panel that's fading out is still
+    // visible to AppKit but no longer in this set.
+    private var shown: Set<ObjectIdentifier> = []
 
     func showPreview(_ frame: CGRect) {
         let inset = frame.insetBy(dx: 6, dy: 6)
@@ -208,7 +218,7 @@ final class SnapPanels {
             panel.contentView = PreviewView()
             preview = panel
         }
-        position(panel, at: inset)
+        present(panel, at: inset, grows: true)
     }
 
     func showPicker(frame: CGRect, layouts: [SnapLayout], selected: Int, metrics: PickerMetrics) {
@@ -224,21 +234,65 @@ final class SnapPanels {
             picker = panel
             pickerContent = view
         }
-        position(panel, at: frame)
+        present(panel, at: frame, grows: false)
     }
 
-    func hidePicker() { picker?.orderOut(nil) }
+    func hidePicker() { dismiss(picker) }
 
     func hide() {
-        preview?.orderOut(nil)
+        dismiss(preview)
         hidePicker()
     }
 
-    private func position(_ panel: NSPanel, at frame: CGRect) {
+    // Fades a panel in, growing it slightly into place when `grows` is set.
+    // A panel that's already up glides to a new frame instead.
+    private func present(_ panel: NSPanel, at frame: CGRect, grows: Bool) {
         guard let top = NSScreen.screens.first?.frame.maxY else { return }
-        let nativeFrame = DisplayGeometry.flip(frame, around: top)
-        if panel.frame != nativeFrame { panel.setFrame(nativeFrame, display: true) }
-        if !panel.isVisible { panel.orderFrontRegardless() }
+        let target = DisplayGeometry.flip(frame, around: top)
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+
+        if shown.contains(ObjectIdentifier(panel)) {
+            guard panel.frame != target else { return }
+            if grows && !reduceMotion {
+                animate(Motion.morph) { panel.animator().setFrame(target, display: true) }
+            } else {
+                panel.setFrame(target, display: true)
+            }
+            return
+        }
+
+        shown.insert(ObjectIdentifier(panel))
+        if !panel.isVisible || !grows || reduceMotion {
+            panel.alphaValue = panel.isVisible ? panel.alphaValue : 0
+            panel.setFrame(grows && !reduceMotion ? Self.shrunk(target) : target, display: false)
+            panel.orderFrontRegardless()
+        }
+        animate(Motion.appear) {
+            panel.animator().alphaValue = 1
+            if grows && !reduceMotion { panel.animator().setFrame(target, display: true) }
+        }
+    }
+
+    private func dismiss(_ panel: NSPanel?) {
+        guard let panel, shown.remove(ObjectIdentifier(panel)) != nil else { return }
+        animate(Motion.disappear) {
+            panel.animator().alphaValue = 0
+        } completion: { [weak self, weak panel] in
+            guard let self, let panel, !self.shown.contains(ObjectIdentifier(panel)) else { return }
+            panel.orderOut(nil)
+        }
+    }
+
+    private static func shrunk(_ frame: CGRect) -> CGRect {
+        frame.insetBy(dx: min(frame.width * 0.03, 18), dy: min(frame.height * 0.03, 18))
+    }
+
+    private func animate(_ duration: TimeInterval, _ changes: () -> Void, completion: (() -> Void)? = nil) {
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            changes()
+        }, completionHandler: completion)
     }
 
     private func makePanel(level: NSWindow.Level) -> NSPanel {
@@ -257,6 +311,12 @@ final class SnapPanels {
 // A neutral, mostly transparent outline. The light inner stroke reads on
 // dark windows and the dark hairline outside it reads on light ones.
 final class PreviewView: NSView {
+    // Redraw while the panel animates between sizes.
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let outer = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 12, yRadius: 12)
         NSColor(white: 0.5, alpha: 0.16).setFill()

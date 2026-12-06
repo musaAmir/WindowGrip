@@ -262,4 +262,46 @@ final class GeometryTests: XCTestCase {
         }
         XCTAssertEqual(tracker.candidate?.target.layout, .top)
     }
+
+    @MainActor
+    func testPreviewFadesInGlidesBetweenLayoutsAndFadesOut() throws {
+        _ = NSApplication.shared
+        try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion skips the growth")
+        guard let top = NSScreen.screens.first?.frame.maxY else { throw XCTSkip("No display") }
+        func spin(_ seconds: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+        func native(_ frame: CGRect) -> CGRect { DisplayGeometry.flip(frame.insetBy(dx: 6, dy: 6), around: top) }
+
+        let panels = SnapPanels()
+        let fill = CGRect(x: 0, y: 40, width: 800, height: 500)
+        panels.showPreview(fill)
+        let panel = try XCTUnwrap(panels.preview)
+        XCTAssertTrue(panel.isVisible)
+        XCTAssertLessThan(panel.alphaValue, 1, "should start transparent")
+        XCTAssertLessThan(panel.frame.width, native(fill).width, "should start slightly smaller")
+
+        spin(0.3)
+        XCTAssertEqual(panel.alphaValue, 1, accuracy: 0.01)
+        XCTAssertEqual(panel.frame, native(fill))
+
+        // Sliding to another layout glides rather than jumping.
+        let right = CGRect(x: 400, y: 40, width: 400, height: 500)
+        panels.showPreview(right)
+        spin(0.04)
+        XCTAssertNotEqual(panel.frame, native(right))
+        spin(0.3)
+        XCTAssertEqual(panel.frame, native(right))
+
+        // Hiding fades out, and showing again mid-fade brings it back.
+        panels.hide()
+        spin(0.03)
+        panels.showPreview(fill)
+        spin(0.3)
+        XCTAssertTrue(panel.isVisible)
+        XCTAssertEqual(panel.alphaValue, 1, accuracy: 0.01)
+
+        panels.hide()
+        spin(0.3)
+        XCTAssertFalse(panel.isVisible)
+    }
 }
+
