@@ -159,6 +159,22 @@ final class GeometryTests: XCTestCase {
             let png = try XCTUnwrap(NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]))
             try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("picker-\(name).png"))
         }
+
+        // The preview over a light and a dark window.
+        for (name, white) in [("light", 0.96), ("dark", 0.16)] {
+            let backdrop = NSView(frame: CGRect(x: 0, y: 0, width: 420, height: 260))
+            backdrop.wantsLayer = true
+            backdrop.layer?.backgroundColor = NSColor(white: white, alpha: 1).cgColor
+            let text = NSTextField(labelWithString: "Window content behind the preview")
+            text.textColor = white > 0.5 ? .black : .white
+            text.frame = CGRect(x: 40, y: 120, width: 340, height: 20)
+            backdrop.addSubview(text)
+            backdrop.addSubview(PreviewView(frame: backdrop.bounds.insetBy(dx: 24, dy: 24)))
+            let rep = try XCTUnwrap(backdrop.bitmapImageRepForCachingDisplay(in: backdrop.bounds))
+            backdrop.cacheDisplay(in: backdrop.bounds, to: rep)
+            let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+            try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("preview-\(name).png"))
+        }
     }
 
     func testSnapDistanceControlsTriggerAndCornerSize() {

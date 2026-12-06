@@ -254,14 +254,21 @@ final class SnapPanels {
     }
 }
 
-private final class PreviewView: NSView {
+// A neutral, mostly transparent outline. The light inner stroke reads on
+// dark windows and the dark hairline outside it reads on light ones.
+final class PreviewView: NSView {
     override func draw(_ dirtyRect: NSRect) {
-        let box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 12, yRadius: 12)
-        NSColor.controlAccentColor.withAlphaComponent(0.18).setFill()
-        box.fill()
-        NSColor.controlAccentColor.withAlphaComponent(0.8).setStroke()
-        box.lineWidth = 2
-        box.stroke()
+        let outer = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 12, yRadius: 12)
+        NSColor(white: 0.5, alpha: 0.16).setFill()
+        outer.fill()
+        NSColor(white: 0, alpha: 0.22).setStroke()
+        outer.lineWidth = 1
+        outer.stroke()
+
+        let inner = NSBezierPath(roundedRect: bounds.insetBy(dx: 2.5, dy: 2.5), xRadius: 10.5, yRadius: 10.5)
+        NSColor(white: 1, alpha: 0.7).setStroke()
+        inner.lineWidth = 1.5
+        inner.stroke()
     }
 }
 
@@ -278,9 +285,9 @@ struct LayoutPicker: View {
                     let isSelected = index == selected
                     LayoutGlyph(layout: layout)
                         .frame(width: 28, height: 19)
-                        .foregroundStyle(isSelected ? Color.white : Color.secondary)
+                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                         .frame(width: PickerMetrics.item.width - 6, height: PickerMetrics.item.height - 6)
-                        .background(isSelected ? Color.accentColor : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                        .background(isSelected ? Color.primary.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 7))
                         .frame(width: PickerMetrics.item.width, height: PickerMetrics.item.height)
                 }
             }
