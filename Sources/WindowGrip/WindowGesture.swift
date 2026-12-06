@@ -10,7 +10,7 @@ final class WindowGesture {
         case cancel
     }
 
-    private static let worker = DispatchQueue(label: "com.amirmusa.edgeglide.window-access", qos: .userInteractive)
+    private static let worker = DispatchQueue(label: "com.amirmusa.windowgrip.window-access", qos: .userInteractive)
     private let lock = NSLock()
     private var pending: Request?
     private var drainScheduled = false

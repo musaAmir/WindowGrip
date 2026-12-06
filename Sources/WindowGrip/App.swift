@@ -13,8 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         self.statusItem = statusItem
-        statusItem.button?.image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "EdgeGlide")
-        statusItem.button?.toolTip = "EdgeGlide"
+        statusItem.button?.image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "WindowGrip")
+        statusItem.button?.toolTip = "WindowGrip"
         statusItem.menu = NSMenu()
         statusObserver = settings.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.updateStatusMenu() }
@@ -41,8 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let title: String
         switch settings.status {
-        case .active: title = "EdgeGlide is active"
-        case .paused: title = "EdgeGlide is paused"
+        case .active: title = "WindowGrip is active"
+        case .paused: title = "WindowGrip is paused"
         case .needsAccessibility: title = "Accessibility access required"
         case .unavailable: title = "Gesture monitoring unavailable"
         }
@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pause.target = self
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit EdgeGlide", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit WindowGrip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
     @objc private func togglePause() {
@@ -78,14 +78,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered, defer: false
             )
-            window.title = "EdgeGlide Settings"
+            window.title = "WindowGrip Settings"
             window.titleVisibility = .hidden
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(rootView: view)
             window.setContentSize(NSSize(width: 526, height: 510))
             window.contentMinSize = NSSize(width: 465, height: 400)
             window.center()
-            window.setFrameAutosaveName("EdgeGlideSettings")
+            window.setFrameAutosaveName("WindowGripSettings")
             settingsWindow = window
         }
         NSApp.activate()
@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct EdgeGlide {
+struct WindowGrip {
     static func main() {
         let app = NSApplication.shared
         let delegate = AppDelegate()

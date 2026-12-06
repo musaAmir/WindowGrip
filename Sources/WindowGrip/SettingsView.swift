@@ -26,7 +26,7 @@ struct SettingsView: View {
                 .background(.teal.gradient, in: RoundedRectangle(cornerRadius: 12))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("EdgeGlide")
+                Text("WindowGrip")
                     .font(.system(size: 24, weight: .semibold))
                 Text("Move, resize, and snap windows from anywhere inside them.")
                     .font(.subheadline)
@@ -48,8 +48,8 @@ struct SettingsView: View {
                 Text(needsAccessibility ? "Allow Accessibility" : "Gesture monitoring is unavailable")
                     .font(.headline)
                 Text(needsAccessibility
-                     ? "Turn on EdgeGlide in System Settings so it can move and resize other apps’ windows."
-                     : "Check EdgeGlide’s Accessibility access. If it’s already enabled, quit and reopen the app.")
+                     ? "Turn on WindowGrip in System Settings so it can move and resize other apps’ windows."
+                     : "Check WindowGrip’s Accessibility access. If it’s already enabled, quit and reopen the app.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -136,6 +136,12 @@ struct SettingsView: View {
                     "Bring the window forward",
                     detail: "Raise the window when you start moving or resizing it.",
                     value: $settings.raiseWindow
+                )
+                Divider()
+                toggle(
+                    "Pause WindowGrip",
+                    detail: "Stop watching for shortcuts until you turn this off. Also available from the menu bar.",
+                    value: $settings.paused
                 )
             }
             .padding(12)

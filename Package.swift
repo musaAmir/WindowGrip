@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "EdgeGlide",
+    name: "WindowGrip",
     platforms: [.macOS(.v14)],
-    products: [.executable(name: "EdgeGlide", targets: ["EdgeGlide"])],
+    products: [.executable(name: "WindowGrip", targets: ["WindowGrip"])],
     targets: [
-        .executableTarget(name: "EdgeGlide"),
-        .testTarget(name: "EdgeGlideTests", dependencies: ["EdgeGlide"])
+        .executableTarget(name: "WindowGrip"),
+        .testTarget(name: "WindowGripTests", dependencies: ["WindowGrip"])
     ]
 )

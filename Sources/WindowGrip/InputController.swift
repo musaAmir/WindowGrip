@@ -152,6 +152,9 @@ final class InputController {
     }
 
     private func enqueue(_ type: CGEventType, event: CGEvent) {
+        // The tap runs on the main run loop. Ordinary pointer movement with no
+        // pending chord is the common case, so skip it without scheduling work.
+        if type == .mouseMoved, armed == nil, active == nil, pendingInput.isEmpty { return }
         let pointer = type == .flagsChanged ? CGEvent(source: nil)?.location ?? event.location : event.location
         let input = Input(type: type, flags: event.flags.intersection(ModifierKey.mask), pointer: pointer)
         if type == .mouseMoved, let last = pendingInput.indices.last, pendingInput[last].type == .mouseMoved {
