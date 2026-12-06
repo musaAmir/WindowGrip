@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -20,11 +21,10 @@ struct SettingsView: View {
 
     private var header: some View {
         HStack(spacing: 13) {
-            Image(systemName: "macwindow.on.rectangle")
-                .font(.system(size: 21, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: 46, height: 46)
-                .background(.teal.gradient, in: RoundedRectangle(cornerRadius: 12))
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 52, height: 52)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("WindowGrip")

@@ -9,6 +9,12 @@ app_dir="$PWD/build/WindowGrip.app"
 mkdir -p "$app_dir/Contents/MacOS"
 install -m 755 "$bin_dir/WindowGrip" "$app_dir/Contents/MacOS/WindowGrip"
 install -m 644 Info.plist "$app_dir/Contents/Info.plist"
+
+# Compile the Icon Composer icon into Assets.car, plus an .icns for older macOS.
+mkdir -p "$app_dir/Contents/Resources"
+xcrun actool Icon/WindowGrip.icon --compile "$app_dir/Contents/Resources" \
+    --platform macosx --minimum-deployment-target 14.0 --app-icon WindowGrip \
+    --output-partial-info-plist "$PWD/.build/icon-info.plist" >/dev/null
 # macOS ties Accessibility access to the app's signature. An Apple Development
 # identity keeps that signature stable across rebuilds; ad hoc signing changes
 # it every build. Set WINDOWGRIP_SIGN_IDENTITY to choose a specific identity.

@@ -45,3 +45,7 @@ WindowGrip draws its own layout picker. BetterTouchTool documents its live snap 
 ```sh
 swift test
 ```
+
+## Icon
+
+The app icon is an Icon Composer document at `Icon/WindowGrip.icon`. `build.sh` compiles it with `actool`, so it picks up the system's light, dark, and tinted styles. Exported 1024 px PNGs sit next to it for use elsewhere.
