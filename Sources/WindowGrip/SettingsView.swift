@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var settings: SettingsModel
+    @ObservedObject var loginItem: LoginItem
     let requestAccessibility: () -> Void
 
     var body: some View {
@@ -118,10 +119,20 @@ struct SettingsView: View {
 
     private var snapping: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text("Window behavior")
+            Text("General")
                 .font(.headline)
 
             VStack(alignment: .leading, spacing: 12) {
+                toggle(
+                    "Open at login",
+                    detail: "Start WindowGrip automatically when you log in.",
+                    value: Binding(get: { loginItem.isEnabled }, set: { loginItem.set($0) })
+                )
+                if loginItem.status == .requiresApproval {
+                    loginNote("Approve WindowGrip in Login Items to finish turning this on.", button: "Open Login Items")
+                } else if let error = loginItem.error {
+                    loginNote("Couldn’t change this: \(error)", button: nil)
+                }
                 toggle(
                     "Bring the window forward",
                     detail: "Raise the window when you start moving or resizing it.",
@@ -297,6 +308,20 @@ struct SettingsView: View {
         .padding(.vertical, 5)
     }
 
+    private func loginNote(_ text: String, button: String?) -> some View {
+        HStack(spacing: 8) {
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            if let button {
+                Button(button, action: loginItem.openSystemSettings)
+                    .controlSize(.small)
+            }
+        }
+    }
+
     private var cardBackground: Color {
         Color.primary.opacity(0.045)
     }
@@ -311,6 +336,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .toggleStyle(.switch)
         .controlSize(.small)

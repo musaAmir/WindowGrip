@@ -49,3 +49,26 @@ swift test
 ## Icon
 
 The app icon is an Icon Composer document at `Icon/WindowGrip.icon`. `build.sh` compiles it with `actool`, so it picks up the system's light, dark, and tinted styles. Exported 1024 px PNGs sit next to it for use elsewhere.
+
+## Releasing
+
+`release.sh` builds a universal (Apple silicon + Intel) app, signs it with a Developer ID certificate, notarizes it with Apple, and packages `build/release/WindowGrip-<version>.dmg`. People can then open it without Gatekeeper warnings.
+
+One-time setup:
+
+1. Join the Apple Developer Program, then create a **Developer ID Application** certificate in Xcode > Settings > Accounts > Manage Certificates.
+2. Save notary credentials in your keychain (uses an app-specific password from appleid.apple.com):
+
+   ```bash
+   xcrun notarytool store-credentials windowgrip-notary
+   ```
+
+Each release: bump `CFBundleShortVersionString` and `CFBundleVersion` in `Info.plist`, then run:
+
+```bash
+WINDOWGRIP_NOTARY_PROFILE=windowgrip-notary ./release.sh
+```
+
+The script refuses to run without a Developer ID identity, and checks the result with `spctl`. Set `WINDOWGRIP_SKIP_NOTARIZE=1` to stop after signing.
+
+Users grant Accessibility once after installing. Updating to a new version signed with the same certificate keeps that access.
