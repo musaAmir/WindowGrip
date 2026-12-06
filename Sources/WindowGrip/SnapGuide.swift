@@ -350,8 +350,8 @@ final class SnapPanels {
     }
 }
 
-// A neutral, mostly transparent outline. The light inner stroke reads on
-// dark windows and the dark hairline outside it reads on light ones.
+// A neutral, mostly transparent outline. The dark gray stroke reads on
+// light windows and the faint light hairline outside it on dark ones.
 final class PreviewView: NSView {
     // Redraw while the panel animates between sizes.
     override func setFrameSize(_ newSize: NSSize) {
@@ -363,12 +363,12 @@ final class PreviewView: NSView {
         let outer = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 12, yRadius: 12)
         NSColor(white: 0.5, alpha: 0.16).setFill()
         outer.fill()
-        NSColor(white: 0, alpha: 0.22).setStroke()
+        NSColor(white: 1, alpha: 0.28).setStroke()
         outer.lineWidth = 1
         outer.stroke()
 
         let inner = NSBezierPath(roundedRect: bounds.insetBy(dx: 2.5, dy: 2.5), xRadius: 10.5, yRadius: 10.5)
-        NSColor(white: 1, alpha: 0.7).setStroke()
+        NSColor(white: 0.22, alpha: 0.8).setStroke()
         inner.lineWidth = 1.5
         inner.stroke()
     }
