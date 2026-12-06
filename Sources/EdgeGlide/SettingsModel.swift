@@ -1,0 +1,119 @@
+import ApplicationServices
+import SwiftUI
+
+enum ModifierKey: String, CaseIterable {
+    case control = "Control"
+    case option = "Option"
+    case shift = "Shift"
+    case command = "Command"
+    case function = "Fn"
+
+    var flag: CGEventFlags {
+        switch self {
+        case .control: .maskControl
+        case .option: .maskAlternate
+        case .shift: .maskShift
+        case .command: .maskCommand
+        case .function: .maskSecondaryFn
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .control: "⌃"
+        case .option: "⌥"
+        case .shift: "⇧"
+        case .command: "⌘"
+        case .function: "fn"
+        }
+    }
+
+    static let mask = allCases.reduce(into: CGEventFlags()) { $0.insert($1.flag) }
+
+    static func symbols(for flags: CGEventFlags) -> String {
+        allCases.filter { flags.contains($0.flag) }.map(\.symbol).joined()
+    }
+}
+
+final class SettingsModel: ObservableObject {
+    enum MonitoringStatus: Equatable {
+        case needsAccessibility
+        case unavailable
+        case active
+        case paused
+    }
+
+    private let defaults: UserDefaults
+    var didChange: (() -> Void)?
+
+    @Published private(set) var move: CGEventFlags
+    @Published private(set) var resize: CGEventFlags
+    @Published private(set) var shortcutFeedback: String?
+    @Published private(set) var status: MonitoringStatus = .needsAccessibility
+
+    @Published var snapping: Bool {
+        didSet { defaults.set(snapping, forKey: "snapping"); didChange?() }
+    }
+
+    @Published var layoutPicker: Bool {
+        didSet { defaults.set(layoutPicker, forKey: "layoutPicker"); didChange?() }
+    }
+
+    @Published var raiseWindow: Bool {
+        didSet { defaults.set(raiseWindow, forKey: "raiseWindow"); didChange?() }
+    }
+
+    @Published var paused: Bool {
+        didSet { defaults.set(paused, forKey: "paused"); didChange?() }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        defaults.register(defaults: [
+            "move": Int(CGEventFlags([.maskControl, .maskCommand]).rawValue),
+            "resize": Int(CGEventFlags([.maskAlternate, .maskCommand]).rawValue),
+            "snapping": true,
+            "layoutPicker": true,
+            "raiseWindow": false,
+            "paused": false
+        ])
+        move = CGEventFlags(rawValue: UInt64(defaults.integer(forKey: "move")))
+        resize = CGEventFlags(rawValue: UInt64(defaults.integer(forKey: "resize")))
+        snapping = defaults.bool(forKey: "snapping")
+        layoutPicker = defaults.bool(forKey: "layoutPicker")
+        raiseWindow = defaults.bool(forKey: "raiseWindow")
+        paused = defaults.bool(forKey: "paused")
+    }
+
+    func chord(for mode: GestureMode) -> CGEventFlags {
+        mode == .move ? move : resize
+    }
+
+    func mode(for flags: CGEventFlags) -> GestureMode? {
+        if flags == move { return .move }
+        if flags == resize { return .resize }
+        return nil
+    }
+
+    func toggle(_ key: ModifierKey, for mode: GestureMode) {
+        let chord = chord(for: mode).symmetricDifference(key.flag)
+        guard !chord.isEmpty else {
+            shortcutFeedback = "Choose at least one modifier for each gesture."
+            return
+        }
+        let otherMode: GestureMode = mode == .move ? .resize : .move
+        guard chord != self.chord(for: otherMode) else {
+            shortcutFeedback = "Move and Resize need different modifiers."
+            return
+        }
+
+        if mode == .move { move = chord } else { resize = chord }
+        defaults.set(Int(chord.rawValue), forKey: mode == .move ? "move" : "resize")
+        shortcutFeedback = nil
+        didChange?()
+    }
+
+    func setStatus(_ status: MonitoringStatus) {
+        if self.status != status { self.status = status }
+    }
+}

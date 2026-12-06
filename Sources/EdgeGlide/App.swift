@@ -1,0 +1,115 @@
+import AppKit
+import ApplicationServices
+import Combine
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let settings = SettingsModel()
+    private lazy var input = InputController(settings: settings)
+    private var statusItem: NSStatusItem?
+    private var settingsWindow: NSWindow?
+    private var statusObserver: AnyCancellable?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        self.statusItem = statusItem
+        statusItem.button?.image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "EdgeGlide")
+        statusItem.button?.toolTip = "EdgeGlide"
+        statusItem.menu = NSMenu()
+        statusObserver = settings.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.updateStatusMenu() }
+        }
+        input.start()
+        updateStatusMenu()
+        if !AXIsProcessTrusted() { showSettings() }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showSettings()
+        return true
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        input.stop()
+        WindowGesture.afterPendingWrites { sender.reply(toApplicationShouldTerminate: true) }
+        return .terminateLater
+    }
+
+    private func updateStatusMenu() {
+        guard let menu = statusItem?.menu else { return }
+        menu.removeAllItems()
+
+        let title: String
+        switch settings.status {
+        case .active: title = "EdgeGlide is active"
+        case .paused: title = "EdgeGlide is paused"
+        case .needsAccessibility: title = "Accessibility access required"
+        case .unavailable: title = "Gesture monitoring unavailable"
+        }
+        menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+        menu.addItem(.separator())
+        if settings.status == .active {
+            menu.addItem(withTitle: "Move   \(ModifierKey.symbols(for: settings.move))", action: nil, keyEquivalent: "")
+            menu.addItem(withTitle: "Resize   \(ModifierKey.symbols(for: settings.resize))", action: nil, keyEquivalent: "")
+            menu.addItem(.separator())
+        }
+        let pause = menu.addItem(
+            withTitle: settings.paused ? "Resume Gestures" : "Pause Gestures",
+            action: #selector(togglePause), keyEquivalent: ""
+        )
+        pause.target = self
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit EdgeGlide", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    @objc private func togglePause() {
+        settings.paused.toggle()
+    }
+
+    @objc private func showSettings() {
+        if settingsWindow == nil {
+            let view = SettingsView(settings: settings) { [weak self] in
+                self?.requestAccessibility()
+            }
+
+            let window = NSWindow(
+                contentRect: CGRect(x: 0, y: 0, width: 526, height: 510),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                backing: .buffered, defer: false
+            )
+            window.title = "EdgeGlide Settings"
+            window.titleVisibility = .hidden
+            window.isReleasedWhenClosed = false
+            window.contentViewController = NSHostingController(rootView: view)
+            window.setContentSize(NSSize(width: 526, height: 510))
+            window.contentMinSize = NSSize(width: 465, height: 400)
+            window.center()
+            window.setFrameAutosaveName("EdgeGlideSettings")
+            settingsWindow = window
+        }
+        NSApp.activate()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func requestAccessibility() {
+        let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(prompt)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+        input.refresh()
+    }
+}
+
+@main
+struct EdgeGlide {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        app.run()
+        withExtendedLifetime(delegate) {}
+    }
+}
