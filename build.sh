@@ -9,5 +9,18 @@ app_dir="$PWD/build/WindowGrip.app"
 mkdir -p "$app_dir/Contents/MacOS"
 install -m 755 "$bin_dir/WindowGrip" "$app_dir/Contents/MacOS/WindowGrip"
 install -m 644 Info.plist "$app_dir/Contents/Info.plist"
-codesign --force --sign - "$app_dir"
+# macOS ties Accessibility access to the app's signature. An Apple Development
+# identity keeps that signature stable across rebuilds; ad hoc signing changes
+# it every build. Set WINDOWGRIP_SIGN_IDENTITY to choose a specific identity.
+identity="${WINDOWGRIP_SIGN_IDENTITY:-}"
+if [[ -z "$identity" ]]; then
+    identity="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/ { print $2; exit }')"
+fi
+if [[ -n "$identity" ]]; then
+    codesign --force --sign "$identity" "$app_dir"
+    echo "Signed with an Apple Development identity" >&2
+else
+    codesign --force --sign - "$app_dir"
+    echo "Signed ad hoc; Accessibility access will reset after each rebuild" >&2
+fi
 printf '%s\n' "$app_dir"

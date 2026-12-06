@@ -11,14 +11,14 @@ Requires macOS 14 or later and Xcode 15.3 or later to build.
 open build/WindowGrip.app
 ```
 
-Open WindowGrip’s settings and enable it under **System Settings → Privacy & Security → Accessibility**. If an updated local build loses access, remove its previous entry and add the current app bundle.
+Open WindowGrip’s settings and enable it under **System Settings → Privacy & Security → Accessibility**. `build.sh` signs with your first Apple Development identity when one is available, so rebuilds keep Accessibility access. Without one it signs ad hoc, and each rebuild needs access granted again: remove the old entry and add the current app bundle.
 
 ## Gestures
 
 - **Move** with ⌃⌘ (Control and Command). Point anywhere inside a window, hold both keys, and move your pointer.
 - **Resize** with ⌥⌘ (Option and Command). Point near a window edge or corner before holding the keys to choose what moves. Starting in the center resizes from the bottom right.
-- **Snap** while moving. Take the pointer to the top to fill the usable display, a side for half, or a corner for a quarter. Release the modifiers to apply the preview.
-- **Choose a layout** by pausing briefly at an edge, then sliding along the edge or over a layout before releasing. The preview and the label under the picker always show where the window will land. Move back into the display to dismiss the picker and keep dragging.
+- **Snap** while moving. Bring the pointer near the top to fill the usable display, a side for half, or a corner for a quarter. Release the modifiers to apply the preview. **Snap distance** in settings sets how close to the edge you need to be.
+- **Choose a layout** from the picker that appears with the preview. Slide along the edge or over a layout before releasing. Sliding along an edge into a corner switches to the corner's layouts. The preview and the label under the picker always show where the window will land. Move back into the display to dismiss the picker and keep dragging.
 
   | Edge | Quick snap | Picker |
   | --- | --- | --- |
@@ -27,7 +27,9 @@ Open WindowGrip’s settings and enable it under **System Settings → Privacy &
   | Corner | That quarter | The quarter and its two adjacent halves |
   | Bottom | Bottom half | Lower-left quarter, bottom half, lower-right quarter |
 
-  Edges shared with another display are seams, so crossing them never triggers a snap.
+  Sides shared with another display snap like outer edges, so a middle display's sides work too. Dragging a window across to the next display briefly shows a preview, and releasing within the snap distance snaps it there. Turn off **Snap at edges between displays** to move windows across without previews.
+
+  If you use hot corners, reaching the exact corner during a drag can also trigger them. A larger snap distance lets you snap to a corner without reaching it.
 - **Cancel snapping** with Escape during a move. The window stays near its last dragged position.
 
 Use the menu bar item or the settings window to change modifiers, turn snapping or the layout picker off, raise the dragged window, or pause WindowGrip. If BetterTouchTool or Swift Shift uses the same chords, choose different chords or turn off the duplicate move and resize gestures.

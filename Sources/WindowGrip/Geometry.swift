@@ -105,14 +105,18 @@ enum SnapEdge: Equatable {
     case top, left, right, bottom
     case topLeft, topRight, bottomLeft, bottomRight
 
-    private static let edgeBand: CGFloat = 7
-    private static let cornerSize: CGFloat = 28
+    // Corners stay a little larger than the edge band so they're easy to hit.
+    static func cornerSize(for distance: CGFloat) -> CGFloat {
+        max(28, distance + 24)
+    }
 
-    // `walls` lists the sides the pointer can't cross. A side shared with
-    // another display is a seam, so reaching it never starts a snap.
-    static func at(_ pointer: CGPoint, in screen: CGRect, walls: DisplayWalls = .all) -> Self? {
-        let edge = edgeBand
-        let corner = cornerSize
+    // `distance` is how close to an edge the pointer must be. `walls` lists
+    // the sides that can snap; leave out a side to ignore it.
+    static func at(
+        _ pointer: CGPoint, in screen: CGRect, walls: DisplayWalls = .all, distance: CGFloat = 7
+    ) -> Self? {
+        let edge = distance
+        let corner = cornerSize(for: distance)
         let left = walls.contains(.left) ? pointer.x - screen.minX : .infinity
         let right = walls.contains(.right) ? screen.maxX - pointer.x : .infinity
         let top = walls.contains(.top) ? pointer.y - screen.minY : .infinity
@@ -136,7 +140,7 @@ enum SnapEdge: Equatable {
         let right = screen.maxX - pointer.x
         let top = pointer.y - screen.minY
         let bottom = screen.maxY - pointer.y
-        let corner = Self.cornerSize + tolerance - Self.edgeBand
+        let corner = Self.cornerSize(for: tolerance)
         switch self {
         case .top: return top <= tolerance
         case .left: return left <= tolerance
@@ -150,6 +154,42 @@ enum SnapEdge: Equatable {
     }
 
     var isVertical: Bool { self == .left || self == .right }
+
+    var isCorner: Bool {
+        switch self {
+        case .topLeft, .topRight, .bottomLeft, .bottomRight: true
+        default: false
+        }
+    }
+
+    var isTop: Bool { self == .top || self == .topLeft || self == .topRight }
+
+    func zone(in screen: CGRect, distance: CGFloat) -> CGRect {
+        let corner = Self.cornerSize(for: distance)
+        switch self {
+        case .top: return CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: distance)
+        case .bottom: return CGRect(x: screen.minX, y: screen.maxY - distance, width: screen.width, height: distance)
+        case .left: return CGRect(x: screen.minX, y: screen.minY, width: distance, height: screen.height)
+        case .right: return CGRect(x: screen.maxX - distance, y: screen.minY, width: distance, height: screen.height)
+        case .topLeft: return CGRect(x: screen.minX, y: screen.minY, width: corner, height: corner)
+        case .topRight: return CGRect(x: screen.maxX - corner, y: screen.minY, width: corner, height: corner)
+        case .bottomLeft: return CGRect(x: screen.minX, y: screen.maxY - corner, width: corner, height: corner)
+        case .bottomRight: return CGRect(x: screen.maxX - corner, y: screen.maxY - corner, width: corner, height: corner)
+        }
+    }
+
+    // The area the pointer can cross between the edge and an open picker
+    // without dismissing it: the picker stretched back to its edge, or for a
+    // corner, the box spanning the corner and the picker.
+    func reach(of menu: CGRect, in screen: CGRect, distance: CGFloat) -> CGRect {
+        switch self {
+        case .top: return menu.union(CGRect(x: menu.minX, y: screen.minY, width: menu.width, height: 1))
+        case .bottom: return menu.union(CGRect(x: menu.minX, y: screen.maxY - 1, width: menu.width, height: 1))
+        case .left: return menu.union(CGRect(x: screen.minX, y: menu.minY, width: 1, height: menu.height))
+        case .right: return menu.union(CGRect(x: screen.maxX - 1, y: menu.minY, width: 1, height: menu.height))
+        default: return menu.union(zone(in: screen, distance: distance))
+        }
+    }
 
     var layouts: [SnapLayout] {
         switch self {
@@ -169,17 +209,6 @@ enum SnapEdge: Equatable {
         case .topLeft, .bottomLeft: 0
         case .topRight, .bottomRight: 2
         default: 1
-        }
-    }
-
-    func canKeepMenu(at pointer: CGPoint, in screen: CGRect, from anchor: CGPoint) -> Bool {
-        switch self {
-        case .left: pointer.x - screen.minX <= 22
-        case .right: screen.maxX - pointer.x <= 22
-        case .top: pointer.y - screen.minY <= 22
-        case .bottom: screen.maxY - pointer.y <= 22
-        case .topLeft, .topRight, .bottomLeft, .bottomRight:
-            abs(pointer.y - anchor.y) <= 22
         }
     }
 

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-struct DisplayGeometry {
+struct DisplayGeometry: Equatable {
     let id: NSNumber
     let frame: CGRect
     let visibleFrame: CGRect
@@ -38,22 +38,31 @@ struct DisplayGeometry {
         DisplayWalls.at(pointer, in: frame, others: displays.filter { $0.id != id }.map(\.frame))
     }
 
-    func edge(at pointer: CGPoint, among displays: [DisplayGeometry]) -> SnapEdge? {
-        SnapEdge.at(pointer, in: frame, walls: walls(at: pointer, among: displays))
+    // With `seams` off, a side shared with another display never snaps, so
+    // windows pass between displays cleanly.
+    func edge(
+        at pointer: CGPoint, among displays: [DisplayGeometry], distance: CGFloat, seams: Bool
+    ) -> SnapEdge? {
+        let walls = seams ? DisplayWalls.all : walls(at: pointer, among: displays)
+        return SnapEdge.at(pointer, in: frame, walls: walls, distance: distance)
     }
 
-    static func quickTarget(at pointer: CGPoint, in displays: [DisplayGeometry]) -> SnapTarget? {
+    static func quickTarget(
+        at pointer: CGPoint, in displays: [DisplayGeometry], distance: CGFloat, seams: Bool
+    ) -> SnapTarget? {
         guard let display = display(at: pointer, in: displays),
-              let edge = display.edge(at: pointer, among: displays) else { return nil }
+              let edge = display.edge(at: pointer, among: displays, distance: distance, seams: seams) else {
+            return nil
+        }
         let layout = edge.layouts[edge.defaultIndex]
         return SnapTarget(layout: layout, frame: layout.frame(in: display.visibleFrame))
     }
 }
 
-private struct SnapCandidate {
+struct SnapCandidate: Equatable {
     let display: DisplayGeometry
     let edge: SnapEdge
-    var anchor: CGPoint
+    let anchor: CGPoint
     var index: Int
     var menuFrame: CGRect?
 
@@ -67,100 +76,118 @@ private struct SnapCandidate {
     }
 }
 
-final class SnapGuide {
-    private static let exitTolerance: CGFloat = 18
-    private let panels: SnapPanels
-    private let displays: [DisplayGeometry]
-    private let showsPicker: Bool
-    private var candidate: SnapCandidate?
-    private var dwell: Timer?
+// Decides which edge, layout, and picker apply as the pointer moves. It has
+// no UI so the transitions can be tested.
+struct SnapTracker {
+    static let exitTolerance: CGFloat = 12
 
-    private(set) var target: SnapTarget?
+    let displays: [DisplayGeometry]
+    let distance: CGFloat
+    let seams: Bool
+    let showsPicker: Bool
+    private(set) var candidate: SnapCandidate?
 
-    init(panels: SnapPanels, displays: [DisplayGeometry], showsPicker: Bool) {
-        self.panels = panels
+    init(displays: [DisplayGeometry], distance: CGFloat, seams: Bool, showsPicker: Bool) {
         self.displays = displays
+        self.distance = distance
+        self.seams = seams
         self.showsPicker = showsPicker
     }
 
+    mutating func clear() { candidate = nil }
+
+    mutating func update(at pointer: CGPoint) {
+        guard let display = DisplayGeometry.display(at: pointer, in: displays) else { candidate = nil; return }
+        let zone = display.edge(at: pointer, among: displays, distance: distance, seams: seams)
+
+        if var current = candidate, current.display == display {
+            // Hovering a tile always picks it.
+            if let menu = current.menuFrame, let index = current.metrics.index(at: pointer, in: menu) {
+                current.index = index
+                candidate = current
+                return
+            }
+            // A corner takes over from an edge the pointer slides along.
+            let entersCorner = zone?.isCorner == true && zone != current.edge
+            if !entersCorner, keeps(current, at: pointer) {
+                if current.edge.isCorner {
+                    if current.edge.zone(in: display.frame, distance: distance).contains(pointer) {
+                        current.index = current.edge.defaultIndex
+                    }
+                } else if current.edge.isNear(pointer, in: display.frame, tolerance: distance + Self.exitTolerance) {
+                    current.index = current.edge.selection(
+                        at: pointer, from: current.anchor, itemLength: current.metrics.itemLength
+                    )
+                }
+                candidate = current
+                return
+            }
+        }
+
+        guard let zone else { candidate = nil; return }
+        var next = SnapCandidate(display: display, edge: zone, anchor: pointer, index: zone.defaultIndex)
+        if showsPicker { next.menuFrame = pickerFrame(for: next) }
+        candidate = next
+    }
+
+    private func keeps(_ candidate: SnapCandidate, at pointer: CGPoint) -> Bool {
+        let screen = candidate.display.frame
+        let tolerance = Self.exitTolerance
+        if candidate.edge.isNear(pointer, in: screen, tolerance: distance + tolerance) { return true }
+        guard let menu = candidate.menuFrame else { return false }
+        return candidate.edge.reach(of: menu, in: screen, distance: distance)
+            .insetBy(dx: -tolerance, dy: -tolerance)
+            .contains(pointer)
+    }
+
+    // The picker sits just inside the usable area, with the default layout's
+    // tile lined up with where the pointer reached the edge.
+    private func pickerFrame(for candidate: SnapCandidate) -> CGRect {
+        let edge = candidate.edge
+        let visible = candidate.display.visibleFrame.insetBy(dx: 10, dy: 10)
+        let placed = candidate.metrics.frame(centering: edge.defaultIndex, on: candidate.anchor)
+        var x = placed.minX
+        var y = placed.minY
+        if edge.isVertical {
+            x = edge == .left ? visible.minX : visible.maxX - placed.width
+        } else {
+            y = edge.isTop ? visible.minY : visible.maxY - placed.height
+        }
+        return CGRect(
+            x: min(max(x, visible.minX), visible.maxX - placed.width),
+            y: min(max(y, visible.minY), visible.maxY - placed.height),
+            width: placed.width,
+            height: placed.height
+        )
+    }
+}
+
+final class SnapGuide {
+    private let panels: SnapPanels
+    private var tracker: SnapTracker
+
+    private(set) var target: SnapTarget?
+
+    init(panels: SnapPanels, tracker: SnapTracker) {
+        self.panels = panels
+        self.tracker = tracker
+    }
+
     func update(at pointer: CGPoint) {
-        guard let display = DisplayGeometry.display(at: pointer, in: displays) else { clear(); return }
-        if var candidate, candidate.display.id == display.id, let menuFrame = candidate.menuFrame,
-           menuFrame.contains(pointer) || candidate.edge.canKeepMenu(at: pointer, in: display.frame, from: candidate.anchor) {
-            let metrics = candidate.metrics
-            let index = metrics.index(at: pointer, in: menuFrame)
-                ?? candidate.edge.selection(at: pointer, from: candidate.anchor, itemLength: metrics.itemLength)
-            if index != candidate.index {
-                candidate.index = index
-                self.candidate = candidate
-                show(candidate)
-            }
-            return
-        }
-
-        let edge = display.edge(at: pointer, among: displays)
-        if edge == nil, let candidate, candidate.display.id == display.id, candidate.menuFrame == nil,
-           candidate.edge.isNear(pointer, in: display.frame, tolerance: Self.exitTolerance) {
-            return
-        }
-        guard let edge else { clear(); return }
-        if var candidate, candidate.display.id == display.id, candidate.edge == edge, candidate.menuFrame == nil {
-            if hypot(pointer.x - candidate.anchor.x, pointer.y - candidate.anchor.y) >= 9 {
-                candidate.anchor = pointer
-                self.candidate = candidate
-                scheduleDwell()
-            }
-            return
-        }
-
-        let candidate = SnapCandidate(display: display, edge: edge, anchor: pointer, index: edge.defaultIndex)
-        self.candidate = candidate
-        show(candidate)
-        scheduleDwell()
+        let previous = tracker.candidate
+        tracker.update(at: pointer)
+        guard tracker.candidate != previous else { return }
+        show(tracker.candidate)
     }
 
     func clear() {
-        dwell?.invalidate()
-        dwell = nil
-        candidate = nil
+        tracker.clear()
         target = nil
         panels.hide()
     }
 
-    private func scheduleDwell() {
-        dwell?.invalidate()
-        guard showsPicker else { return }
-        let timer = Timer(timeInterval: 0.32, repeats: false) { [weak self] _ in self?.openPicker() }
-        dwell = timer
-        RunLoop.main.add(timer, forMode: .common)
-    }
-
-    private func openPicker() {
-        guard var candidate else { return }
-        let edge = candidate.edge
-        let visible = candidate.display.visibleFrame.insetBy(dx: 10, dy: 10)
-        let placed = candidate.metrics.frame(centering: edge.defaultIndex, on: candidate.anchor)
-        let width = placed.width
-        let height = placed.height
-        var x = placed.minX
-        var y = placed.minY
-        if edge.isVertical {
-            x = edge == .left ? visible.minX : visible.maxX - width
-        } else {
-            let top = edge == .top || edge == .topLeft || edge == .topRight
-            y = top ? visible.minY : visible.maxY - height
-        }
-        candidate.menuFrame = CGRect(
-            x: min(max(x, visible.minX), visible.maxX - width),
-            y: min(max(y, visible.minY), visible.maxY - height),
-            width: width,
-            height: height
-        )
-        self.candidate = candidate
-        show(candidate)
-    }
-
-    private func show(_ candidate: SnapCandidate) {
+    private func show(_ candidate: SnapCandidate?) {
+        guard let candidate else { target = nil; panels.hide(); return }
         target = candidate.target
         panels.showPreview(candidate.target.frame)
         guard let frame = candidate.menuFrame else { panels.hidePicker(); return }

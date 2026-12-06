@@ -126,9 +126,17 @@ struct SettingsView: View {
                     detail: "Move to the top to fill, a side for half, or a corner for a quarter. Release the shortcut to snap.",
                     value: $settings.snapping
                 )
+                distance
+                    .disabled(!settings.snapping)
+                toggle(
+                    "Snap at edges between displays",
+                    detail: "Treat sides shared with another display like outer edges. Turn off to move windows across displays without a preview.",
+                    value: $settings.snapBetweenDisplays
+                )
+                .disabled(!settings.snapping)
                 toggle(
                     "Show alternate layouts",
-                    detail: "Pause at an edge, then slide along it to pick a layout.",
+                    detail: "Show a picker at the edge. Slide along the edge or over a layout to choose it.",
                     value: $settings.layoutPicker
                 )
                 .disabled(!settings.snapping)
@@ -146,6 +154,32 @@ struct SettingsView: View {
             }
             .padding(12)
             .background(cardBackground, in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    private var distance: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("Snap distance")
+                    .fontWeight(.medium)
+                Spacer()
+                Text("\(Int(settings.snapDistanceValue)) pt")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            Slider(value: $settings.snapDistance, in: SettingsModel.snapDistanceRange, step: 2) {
+                Text("Snap distance")
+            } minimumValueLabel: {
+                Text("Edge").font(.caption2)
+            } maximumValueLabel: {
+                Text("Far").font(.caption2)
+            }
+            .labelsHidden()
+            .controlSize(.small)
+            Text("How close to an edge the pointer needs to be before the preview appears.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

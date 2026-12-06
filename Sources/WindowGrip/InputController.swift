@@ -232,7 +232,11 @@ final class InputController {
             guard foundWindow else { self.cancelGesture(); return }
             active.canSnap = canResize
             guard canResize, !active.displays.isEmpty else { return }
-            let guide = SnapGuide(panels: self.panels, displays: active.displays, showsPicker: self.settings.layoutPicker)
+            let tracker = SnapTracker(
+                displays: active.displays, distance: self.settings.snapDistanceValue,
+                seams: self.settings.snapBetweenDisplays, showsPicker: self.settings.layoutPicker
+            )
+            let guide = SnapGuide(panels: self.panels, tracker: tracker)
             active.guide = guide
             guide.update(at: active.pointer)
         }
@@ -244,7 +248,10 @@ final class InputController {
         if let guide = active.guide {
             target = guide.target
         } else if active.canSnap {
-            target = DisplayGeometry.quickTarget(at: active.pointer, in: active.displays)
+            target = DisplayGeometry.quickTarget(
+                at: active.pointer, in: active.displays,
+                distance: settings.snapDistanceValue, seams: settings.snapBetweenDisplays
+            )
         } else {
             target = nil
         }

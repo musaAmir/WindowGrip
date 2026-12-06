@@ -59,6 +59,21 @@ final class SettingsModel: ObservableObject {
         didSet { defaults.set(layoutPicker, forKey: "layoutPicker"); didChange?() }
     }
 
+    // How close to a display edge, in points, the pointer must be to snap.
+    static let snapDistanceRange: ClosedRange<Double> = 4...60
+
+    @Published var snapDistance: Double {
+        didSet { defaults.set(snapDistance, forKey: "snapDistance"); didChange?() }
+    }
+
+    @Published var snapBetweenDisplays: Bool {
+        didSet { defaults.set(snapBetweenDisplays, forKey: "snapBetweenDisplays"); didChange?() }
+    }
+
+    var snapDistanceValue: CGFloat {
+        CGFloat(min(max(snapDistance, Self.snapDistanceRange.lowerBound), Self.snapDistanceRange.upperBound))
+    }
+
     @Published var raiseWindow: Bool {
         didSet { defaults.set(raiseWindow, forKey: "raiseWindow"); didChange?() }
     }
@@ -74,6 +89,8 @@ final class SettingsModel: ObservableObject {
             "resize": Int(CGEventFlags([.maskAlternate, .maskCommand]).rawValue),
             "snapping": true,
             "layoutPicker": true,
+            "snapDistance": 20.0,
+            "snapBetweenDisplays": true,
             "raiseWindow": false,
             "paused": false
         ])
@@ -81,6 +98,8 @@ final class SettingsModel: ObservableObject {
         resize = CGEventFlags(rawValue: UInt64(defaults.integer(forKey: "resize")))
         snapping = defaults.bool(forKey: "snapping")
         layoutPicker = defaults.bool(forKey: "layoutPicker")
+        snapDistance = defaults.double(forKey: "snapDistance")
+        snapBetweenDisplays = defaults.bool(forKey: "snapBetweenDisplays")
         raiseWindow = defaults.bool(forKey: "raiseWindow")
         paused = defaults.bool(forKey: "paused")
     }

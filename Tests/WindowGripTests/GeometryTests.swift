@@ -46,9 +46,9 @@ final class GeometryTests: XCTestCase {
             visibleFrame: CGRect(x: -120, y: -1056, width: 1850, height: 1056)
         )
         let displays = [internalDisplay, above]
-        let top = DisplayGeometry.quickTarget(at: CGPoint(x: 600, y: -1079), in: displays)
+        let top = DisplayGeometry.quickTarget(at: CGPoint(x: 600, y: -1079), in: displays, distance: 7, seams: true)
         XCTAssertEqual(top?.frame, above.visibleFrame)
-        let right = DisplayGeometry.quickTarget(at: CGPoint(x: 1439, y: 460), in: displays)
+        let right = DisplayGeometry.quickTarget(at: CGPoint(x: 1439, y: 460), in: displays, distance: 7, seams: true)
         XCTAssertEqual(right?.frame, CGRect(x: 720, y: 27, width: 720, height: 830))
     }
 
@@ -80,7 +80,7 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(center.origin(from: initial, size: .zero), initial.origin)
     }
 
-    func testSeamBetweenDisplaysNeverSnapsButOuterWallsDo() {
+    func testSeamsSnapByDefaultAndCanBeTurnedOff() {
         let left = DisplayGeometry(
             id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
             visibleFrame: CGRect(x: 0, y: 25, width: 1440, height: 875)
@@ -90,16 +90,24 @@ final class GeometryTests: XCTestCase {
             visibleFrame: CGRect(x: 1440, y: 25, width: 1920, height: 575)
         )
         let displays = [left, right]
-        // Shared seam: the pointer would cross, so there is no right edge here.
-        XCTAssertNil(left.edge(at: CGPoint(x: 1439, y: 300), among: displays))
-        XCTAssertNil(right.edge(at: CGPoint(x: 1440, y: 300), among: displays))
-        XCTAssertNil(DisplayGeometry.quickTarget(at: CGPoint(x: 1439, y: 300), in: displays))
-        // Below the shorter display the same side is a real wall.
-        XCTAssertEqual(left.edge(at: CGPoint(x: 1439, y: 750), among: displays), .right)
-        // Top corners next to the seam fall back to the top edge.
-        XCTAssertEqual(left.edge(at: CGPoint(x: 1430, y: 0), among: displays), .top)
-        XCTAssertEqual(right.edge(at: CGPoint(x: 1445, y: 0), among: displays), .top)
-        XCTAssertEqual(right.edge(at: CGPoint(x: 3355, y: 0), among: displays), .topRight)
+        func edge(_ display: DisplayGeometry, _ x: CGFloat, _ y: CGFloat, seams: Bool) -> SnapEdge? {
+            display.edge(at: CGPoint(x: x, y: y), among: displays, distance: 7, seams: seams)
+        }
+        // A middle display's sides snap like outer edges by default.
+        XCTAssertEqual(edge(left, 1439, 300, seams: true), .right)
+        XCTAssertEqual(edge(right, 1440, 300, seams: true), .left)
+        XCTAssertEqual(
+            DisplayGeometry.quickTarget(at: CGPoint(x: 1439, y: 300), in: displays, distance: 7, seams: true)?.frame,
+            CGRect(x: 720, y: 25, width: 720, height: 875)
+        )
+        // With seams off, shared sides pass windows through...
+        XCTAssertNil(edge(left, 1439, 300, seams: false))
+        XCTAssertNil(edge(right, 1440, 300, seams: false))
+        XCTAssertNil(DisplayGeometry.quickTarget(at: CGPoint(x: 1439, y: 300), in: displays, distance: 7, seams: false))
+        // ...but below the shorter display the same side is a real wall.
+        XCTAssertEqual(edge(left, 1439, 750, seams: false), .right)
+        XCTAssertEqual(edge(left, 1430, 0, seams: false), .top)
+        XCTAssertEqual(edge(right, 3355, 0, seams: false), .topRight)
     }
 
     func testExitZoneIsWiderThanTheEntryBand() {
@@ -152,5 +160,90 @@ final class GeometryTests: XCTestCase {
             try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("picker-\(name).png"))
         }
     }
-}
 
+    func testSnapDistanceControlsTriggerAndCornerSize() {
+        let display = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        XCTAssertNil(SnapEdge.at(CGPoint(x: 700, y: 30), in: display, distance: 20))
+        XCTAssertEqual(SnapEdge.at(CGPoint(x: 700, y: 30), in: display, distance: 40), .top)
+        XCTAssertEqual(SnapEdge.at(CGPoint(x: 1410, y: 450), in: display, distance: 40), .right)
+        // The corner grows with the distance, so it's reachable without the exact corner.
+        XCTAssertEqual(SnapEdge.at(CGPoint(x: 40, y: 10), in: display, distance: 20), .topLeft)
+        XCTAssertEqual(SnapEdge.at(CGPoint(x: 70, y: 10), in: display, distance: 20), .top)
+        XCTAssertEqual(SnapEdge.at(CGPoint(x: 70, y: 10), in: display, distance: 60), .topLeft)
+    }
+
+    private func trackerDisplays() -> [DisplayGeometry] {
+        [DisplayGeometry(
+            id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            visibleFrame: CGRect(x: 0, y: 25, width: 1440, height: 800)
+        )]
+    }
+
+    func testPickerOpensImmediatelyWithTheDefaultSelected() {
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: true)
+        tracker.update(at: CGPoint(x: 700, y: 12))
+        XCTAssertEqual(tracker.candidate?.edge, .top)
+        XCTAssertNotNil(tracker.candidate?.menuFrame)
+        XCTAssertEqual(tracker.candidate?.target.layout, .fill)
+        // Sliding right one tile picks the right half.
+        tracker.update(at: CGPoint(x: 700 + PickerMetrics.item.width, y: 5))
+        XCTAssertEqual(tracker.candidate?.target.layout, .right)
+        // Drifting a little past the distance keeps the picker.
+        tracker.update(at: CGPoint(x: 754, y: 28))
+        XCTAssertEqual(tracker.candidate?.edge, .top)
+        // Moving well back into the display dismisses it.
+        tracker.update(at: CGPoint(x: 400, y: 450))
+        XCTAssertNil(tracker.candidate)
+    }
+
+    func testSlidingAlongAnEdgeIntoACornerSwitchesToTheCornerPicker() {
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: true)
+        tracker.update(at: CGPoint(x: 400, y: 4))
+        XCTAssertEqual(tracker.candidate?.edge, .top)
+        for x in stride(from: 380.0, through: 10.0, by: -30) {
+            tracker.update(at: CGPoint(x: x, y: 4))
+        }
+        XCTAssertEqual(tracker.candidate?.edge, .topLeft)
+        XCTAssertEqual(tracker.candidate?.target.layout, .topLeft)
+
+        // The same from the left edge going up.
+        tracker.update(at: CGPoint(x: 600, y: 450))
+        tracker.update(at: CGPoint(x: 4, y: 450))
+        XCTAssertEqual(tracker.candidate?.edge, .left)
+        for y in stride(from: 430.0, through: 10.0, by: -30) {
+            tracker.update(at: CGPoint(x: 4, y: y))
+        }
+        XCTAssertEqual(tracker.candidate?.edge, .topLeft)
+    }
+
+    func testLeavingACornerAlongTheTopReturnsToFill() {
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: true)
+        tracker.update(at: CGPoint(x: 5, y: 5))
+        XCTAssertEqual(tracker.candidate?.edge, .topLeft)
+        var x: CGFloat = 5
+        while tracker.candidate?.edge == .topLeft, x < 600 {
+            x += 10
+            tracker.update(at: CGPoint(x: x, y: 4))
+        }
+        // The hand-off happens soon after the corner picker's span, with fill selected.
+        XCTAssertLessThan(x, 260)
+        XCTAssertEqual(tracker.candidate?.edge, .top)
+        XCTAssertEqual(tracker.candidate?.target.layout, .fill)
+    }
+
+    func testCornerPickerTilesCanBeReachedFromTheCorner() throws {
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: true)
+        tracker.update(at: CGPoint(x: 5, y: 5))
+        let candidate = try XCTUnwrap(tracker.candidate)
+        let menu = try XCTUnwrap(candidate.menuFrame)
+        let tiles = candidate.metrics.tileArea(in: menu)
+        // Walk diagonally from the corner to the last tile (top half).
+        let goal = CGPoint(x: tiles.maxX - 10, y: tiles.midY)
+        for step in 1...10 {
+            let t = CGFloat(step) / 10
+            tracker.update(at: CGPoint(x: 5 + (goal.x - 5) * t, y: 5 + (goal.y - 5) * t))
+            XCTAssertEqual(tracker.candidate?.edge, .topLeft, "lost the corner picker at step \(step)")
+        }
+        XCTAssertEqual(tracker.candidate?.target.layout, .top)
+    }
+}
