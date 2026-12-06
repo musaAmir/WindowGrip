@@ -1,41 +1,71 @@
 import CoreGraphics
 
-// What one edge or corner does: whether it snaps at all, the layout a quick
-// release applies, and the other layouts its picker offers.
+// What one edge or corner does. Every part is optional: a zone can have a
+// quick-snap layout, a picker, both, or neither.
 struct SnapZone: Codable, Equatable {
     var enabled: Bool
-    var layout: SnapLayout
-    var alternates: Set<SnapLayout>
+    // Where a quick release puts the window. `nil` means nothing happens
+    // unless a layout is chosen in the picker.
+    var layout: SnapLayout?
+    // The layouts the zone's picker offers.
+    var picker: Set<SnapLayout>
+
+    // Saved as "alternates" by earlier versions.
+    private enum CodingKeys: String, CodingKey {
+        case enabled, layout
+        case picker = "alternates"
+    }
+
+    // A zone with nothing to apply behaves as if it were off.
+    var isActive: Bool { enabled && (layout != nil || !picker.isEmpty) }
 }
 
 struct SnapZones: Codable, Equatable {
-    private var zones: [SnapEdge: SnapZone]
+    static let centerScaleRange: ClosedRange<Double> = 0.5...0.95
 
-    static let standard = SnapZones(zones: Dictionary(uniqueKeysWithValues: SnapEdge.allCases.map { edge in
-        (edge, SnapZone(enabled: true, layout: edge.layouts[edge.defaultIndex], alternates: Set(edge.layouts)))
-    }))
+    private var zones: [SnapEdge: SnapZone]
+    // How much of the usable display the Center layout covers.
+    var centerScale: Double
+
+    static let standard = SnapZones(
+        zones: Dictionary(uniqueKeysWithValues: SnapEdge.allCases.map { ($0, standardZone($0)) }),
+        centerScale: 0.75
+    )
+
+    private enum CodingKeys: String, CodingKey { case zones, centerScale }
+
+    private init(zones: [SnapEdge: SnapZone], centerScale: Double) {
+        self.zones = zones
+        self.centerScale = centerScale
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        zones = try container.decode([SnapEdge: SnapZone].self, forKey: .zones)
+        centerScale = try container.decodeIfPresent(Double.self, forKey: .centerScale) ?? 0.75
+    }
 
     subscript(edge: SnapEdge) -> SnapZone {
         get { zones[edge] ?? Self.standardZone(edge) }
         set { zones[edge] = newValue }
     }
 
-    var enabledEdges: Set<SnapEdge> {
-        Set(SnapEdge.allCases.filter { self[$0].enabled })
+    var activeEdges: Set<SnapEdge> {
+        Set(SnapEdge.allCases.filter { self[$0].isActive })
     }
 
-    // The zone's picker, ordered along its edge so sliding moves through the
-    // layouts in the direction they sit on screen. Without the picker, only
-    // the quick-snap layout applies.
-    func layouts(for edge: SnapEdge, includingAlternates: Bool) -> [SnapLayout] {
-        let zone = self[edge]
-        guard includingAlternates else { return [zone.layout] }
-        let chosen = zone.alternates.union([zone.layout])
-        return SnapLayout.allCases.filter(chosen.contains).sorted { Self.precedes($0, $1, along: edge) }
+    var centerFraction: CGFloat {
+        CGFloat(min(max(centerScale, Self.centerScaleRange.lowerBound), Self.centerScaleRange.upperBound))
+    }
+
+    // The picker's layouts, ordered along the edge so sliding moves through
+    // them in the direction they sit on screen.
+    func pickerLayouts(for edge: SnapEdge) -> [SnapLayout] {
+        SnapLayout.allCases.filter(self[edge].picker.contains).sorted { Self.precedes($0, $1, along: edge) }
     }
 
     private static func standardZone(_ edge: SnapEdge) -> SnapZone {
-        SnapZone(enabled: true, layout: edge.layouts[edge.defaultIndex], alternates: Set(edge.layouts))
+        SnapZone(enabled: true, layout: edge.layouts[edge.defaultIndex], picker: Set(edge.layouts))
     }
 
     private static func precedes(_ a: SnapLayout, _ b: SnapLayout, along edge: SnapEdge) -> Bool {

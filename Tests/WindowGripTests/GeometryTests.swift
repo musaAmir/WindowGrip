@@ -196,14 +196,14 @@ final class GeometryTests: XCTestCase {
     }
 
     func testPickerOpensImmediatelyWithTheDefaultSelected() {
-        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: true)
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true)
         tracker.update(at: CGPoint(x: 700, y: 12))
         XCTAssertEqual(tracker.candidate?.edge, .top)
         XCTAssertNotNil(tracker.candidate?.menuFrame)
-        XCTAssertEqual(tracker.candidate?.target.layout, .fill)
+        XCTAssertEqual(tracker.candidate?.target?.layout, .fill)
         // Sliding right one tile picks the right half.
         tracker.update(at: CGPoint(x: 700 + PickerMetrics.item.width, y: 5))
-        XCTAssertEqual(tracker.candidate?.target.layout, .right)
+        XCTAssertEqual(tracker.candidate?.target?.layout, .right)
         // Drifting a little past the distance keeps the picker.
         tracker.update(at: CGPoint(x: 754, y: 28))
         XCTAssertEqual(tracker.candidate?.edge, .top)
@@ -213,14 +213,14 @@ final class GeometryTests: XCTestCase {
     }
 
     func testSlidingAlongAnEdgeIntoACornerSwitchesToTheCornerPicker() {
-        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: true)
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true)
         tracker.update(at: CGPoint(x: 400, y: 4))
         XCTAssertEqual(tracker.candidate?.edge, .top)
         for x in stride(from: 380.0, through: 10.0, by: -30) {
             tracker.update(at: CGPoint(x: x, y: 4))
         }
         XCTAssertEqual(tracker.candidate?.edge, .topLeft)
-        XCTAssertEqual(tracker.candidate?.target.layout, .topLeft)
+        XCTAssertEqual(tracker.candidate?.target?.layout, .topLeft)
 
         // The same from the left edge going up.
         tracker.update(at: CGPoint(x: 600, y: 450))
@@ -233,7 +233,7 @@ final class GeometryTests: XCTestCase {
     }
 
     func testLeavingACornerAlongTheTopReturnsToFill() {
-        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: true)
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true)
         tracker.update(at: CGPoint(x: 5, y: 5))
         XCTAssertEqual(tracker.candidate?.edge, .topLeft)
         var x: CGFloat = 5
@@ -244,11 +244,11 @@ final class GeometryTests: XCTestCase {
         // The hand-off happens soon after the corner picker's span, with fill selected.
         XCTAssertLessThan(x, 260)
         XCTAssertEqual(tracker.candidate?.edge, .top)
-        XCTAssertEqual(tracker.candidate?.target.layout, .fill)
+        XCTAssertEqual(tracker.candidate?.target?.layout, .fill)
     }
 
     func testCornerPickerTilesCanBeReachedFromTheCorner() throws {
-        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: true)
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true)
         tracker.update(at: CGPoint(x: 5, y: 5))
         let candidate = try XCTUnwrap(tracker.candidate)
         let menu = try XCTUnwrap(candidate.menuFrame)
@@ -260,7 +260,7 @@ final class GeometryTests: XCTestCase {
             tracker.update(at: CGPoint(x: 5 + (goal.x - 5) * t, y: 5 + (goal.y - 5) * t))
             XCTAssertEqual(tracker.candidate?.edge, .topLeft, "lost the corner picker at step \(step)")
         }
-        XCTAssertEqual(tracker.candidate?.target.layout, .top)
+        XCTAssertEqual(tracker.candidate?.target?.layout, .top)
     }
 
     @MainActor
@@ -307,7 +307,7 @@ final class GeometryTests: XCTestCase {
     func testStandardZonesMatchTheBuiltInLayouts() {
         for edge in SnapEdge.allCases {
             let zones = SnapZones.standard
-            XCTAssertEqual(zones.layouts(for: edge, includingAlternates: true), edge.layouts, "\(edge)")
+            XCTAssertEqual(zones.pickerLayouts(for: edge), edge.layouts, "\(edge)")
             XCTAssertEqual(zones[edge].layout, edge.layouts[edge.defaultIndex], "\(edge)")
         }
     }
@@ -326,7 +326,7 @@ final class GeometryTests: XCTestCase {
     func testCustomZoneChangesQuickSnapAndPicker() throws {
         var zones = SnapZones.standard
         zones[.top].layout = .top
-        zones[.top].alternates = [.left, .fill]
+        zones[.top].picker = [.left, .fill, .top]
         zones[.bottomRight].enabled = false
         let displays = trackerDisplays()
 
@@ -343,54 +343,140 @@ final class GeometryTests: XCTestCase {
             .right
         )
 
-        var tracker = SnapTracker(displays: displays, distance: 20, seams: true, showsPicker: true, zones: zones)
+        var tracker = SnapTracker(displays: displays, distance: 20, seams: true, zones: zones)
         tracker.update(at: CGPoint(x: 700, y: 3))
         let candidate = try XCTUnwrap(tracker.candidate)
         // Ordered left to right on screen; fill and top half share a center, larger first.
         XCTAssertEqual(candidate.layouts, [.left, .fill, .top])
-        XCTAssertEqual(candidate.target.layout, .top)
+        XCTAssertEqual(candidate.target?.layout, .top)
         tracker.update(at: CGPoint(x: 700 - PickerMetrics.item.width, y: 3))
-        XCTAssertEqual(tracker.candidate?.target.layout, .fill)
+        XCTAssertEqual(tracker.candidate?.target?.layout, .fill)
     }
 
-    func testWithoutThePickerOnlyTheQuickSnapLayoutApplies() {
-        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: false)
-        tracker.update(at: CGPoint(x: 700, y: 3))
-        XCTAssertEqual(tracker.candidate?.layouts, [.fill])
-        XCTAssertNil(tracker.candidate?.menuFrame)
-        tracker.update(at: CGPoint(x: 900, y: 3))
-        XCTAssertEqual(tracker.candidate?.target.layout, .fill)
-
+    func testAnEmptyPickerOnlyAppliesTheQuickSnapLayout() {
         var zones = SnapZones.standard
-        zones[.left].alternates = []
-        var single = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, showsPicker: true, zones: zones)
+        zones[.top].picker = []
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, zones: zones)
+        tracker.update(at: CGPoint(x: 700, y: 3))
+        XCTAssertEqual(tracker.candidate?.layouts, [])
+        XCTAssertNil(tracker.candidate?.menuFrame)
+        XCTAssertEqual(tracker.candidate?.target?.layout, .fill)
+        tracker.update(at: CGPoint(x: 900, y: 3))
+        XCTAssertEqual(tracker.candidate?.target?.layout, .fill)
+
+        // A picker that only repeats the quick-snap layout isn't shown.
+        zones[.left].picker = [.left]
+        var single = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, zones: zones)
         single.update(at: CGPoint(x: 3, y: 450))
-        XCTAssertEqual(single.candidate?.layouts, [.left])
-        XCTAssertNil(single.candidate?.menuFrame, "a one-layout picker isn't shown")
+        XCTAssertNil(single.candidate?.menuFrame)
     }
 
-    func testZoneSettingsPersistAndKeepTheQuickSnapLayoutInThePicker() throws {
+    func testPickerWithoutQuickSnapChoosesNothingUntilTheUserSlides() throws {
+        var zones = SnapZones.standard
+        zones[.top].layout = nil
+        zones[.top].picker = [.left, .center, .right]
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, zones: zones)
+        tracker.update(at: CGPoint(x: 700, y: 3))
+        let candidate = try XCTUnwrap(tracker.candidate)
+        XCTAssertNotNil(candidate.menuFrame)
+        XCTAssertNil(candidate.target, "releasing right away does nothing")
+        // A small wobble doesn't choose anything.
+        tracker.update(at: CGPoint(x: 706, y: 4))
+        XCTAssertNil(tracker.candidate?.target)
+        // Sliding a little picks the layout in line with the pointer: center sits under the arrival point.
+        tracker.update(at: CGPoint(x: 716, y: 4))
+        XCTAssertEqual(tracker.candidate?.target?.layout, .center)
+        tracker.update(at: CGPoint(x: 700 + PickerMetrics.item.width, y: 4))
+        XCTAssertEqual(tracker.candidate?.target?.layout, .right)
+        // Back at the start, nothing is chosen again.
+        tracker.update(at: CGPoint(x: 700, y: 4))
+        XCTAssertNil(tracker.candidate?.target)
+    }
+
+    func testQuickSnapNeedNotBeInThePicker() throws {
+        var zones = SnapZones.standard
+        zones[.top].picker = [.left, .right]
+        var tracker = SnapTracker(displays: trackerDisplays(), distance: 20, seams: true, zones: zones)
+        tracker.update(at: CGPoint(x: 700, y: 3))
+        let candidate = try XCTUnwrap(tracker.candidate)
+        XCTAssertEqual(candidate.layouts, [.left, .right], "fill isn't forced into the picker")
+        XCTAssertEqual(candidate.target?.layout, .fill)
+        tracker.update(at: CGPoint(x: 700 + PickerMetrics.item.width, y: 3))
+        XCTAssertEqual(tracker.candidate?.target?.layout, .right)
+    }
+
+    func testZoneWithNothingToApplyActsAsOff() {
+        var zones = SnapZones.standard
+        zones[.top].layout = nil
+        zones[.top].picker = []
+        zones[.topLeft].enabled = false
+        XCTAssertFalse(zones[.top].isActive)
+        XCTAssertFalse(zones.activeEdges.contains(.top))
+        let displays = trackerDisplays()
+        XCTAssertNil(DisplayGeometry.quickTarget(at: CGPoint(x: 700, y: 3), in: displays, distance: 20, seams: true, zones: zones))
+        XCTAssertEqual(
+            DisplayGeometry.quickTarget(at: CGPoint(x: 3, y: 3), in: displays, distance: 20, seams: true, zones: zones)?.layout,
+            .left, "with the top-left corner and top edge off, the left edge takes it"
+        )
+    }
+
+    func testCenterLayoutUsesTheChosenShareOfTheDisplay() {
+        let visible = CGRect(x: 0, y: 25, width: 1440, height: 800)
+        XCTAssertEqual(SnapLayout.center.frame(in: visible), CGRect(x: 180, y: 125, width: 1080, height: 600))
+        XCTAssertEqual(SnapLayout.center.frame(in: visible, centerScale: 0.5), CGRect(x: 360, y: 225, width: 720, height: 400))
+        // An app's minimum size stays centered.
+        XCTAssertEqual(
+            SnapLayout.center.align(size: CGSize(width: 1200, height: 700), in: CGRect(x: 180, y: 125, width: 1080, height: 600)),
+            CGPoint(x: 120, y: 75)
+        )
+        var zones = SnapZones.standard
+        zones[.top].layout = .center
+        zones.centerScale = 0.8
+        let target = DisplayGeometry.quickTarget(
+            at: CGPoint(x: 700, y: 3), in: trackerDisplays(), distance: 20, seams: true, zones: zones
+        )
+        XCTAssertEqual(target?.frame, CGRect(x: 144, y: 105, width: 1152, height: 640))
+    }
+
+    func testZoneSettingsPersistAndAnythingCanBeCleared() throws {
         let suite = "WindowGripTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
 
         let settings = SettingsModel(defaults: defaults)
+        XCTAssertFalse(settings.snapping, "snap zones are opt-in")
         XCTAssertEqual(settings.zones, .standard)
-        settings.setZone(.top, layout: .topLeft)
-        settings.setZone(.top, offers: .topLeft, false)
         settings.setZone(.top, offers: .fill, false)
+        settings.setZone(.top, offers: .center, true)
+        settings.setZone(.right, layout: nil)
+        for layout in SnapLayout.allCases { settings.setZone(.right, offers: layout, false) }
         settings.setZone(.bottomLeft, enabled: false)
-        XCTAssertTrue(settings.zones[.top].alternates.contains(.topLeft), "the quick-snap layout can't be removed")
-        XCTAssertFalse(settings.zones[.top].alternates.contains(.fill))
+        settings.setCenterScale(0.6)
+        XCTAssertEqual(settings.zones[.top].layout, .fill)
+        XCTAssertEqual(settings.zones[.top].picker, [.left, .center, .right])
+        XCTAssertFalse(settings.zones[.right].isActive)
 
         let reloaded = SettingsModel(defaults: defaults)
         XCTAssertEqual(reloaded.zones, settings.zones)
-        XCTAssertFalse(reloaded.zones[.bottomLeft].enabled)
+        XCTAssertEqual(reloaded.zones.centerScale, 0.6)
         reloaded.resetZones()
         XCTAssertEqual(SettingsModel(defaults: defaults).zones, .standard)
 
         defaults.set(Data("not json".utf8), forKey: "snapZones")
         XCTAssertEqual(SettingsModel(defaults: defaults).zones, .standard)
+    }
+
+    func testZonesSavedByTheEarlierVersionStillLoad() throws {
+        let saved = """
+        {"zones":["top",{"enabled":true,"layout":"left","alternates":["left","right"]},
+                  "left",{"enabled":false,"layout":"left","alternates":["left"]}]}
+        """
+        let zones = try JSONDecoder().decode(SnapZones.self, from: Data(saved.utf8))
+        XCTAssertEqual(zones[.top].layout, .left)
+        XCTAssertEqual(zones[.top].picker, [.left, .right])
+        XCTAssertFalse(zones[.left].enabled)
+        XCTAssertEqual(zones.centerScale, 0.75)
+        XCTAssertEqual(zones[.bottom], SnapZones.standard[.bottom])
     }
 
     @MainActor
@@ -404,8 +490,11 @@ final class GeometryTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = SettingsModel(defaults: defaults)
         settings.setStatus(.active)
+        settings.snapping = true
         settings.setZone(.bottomLeft, enabled: false)
-        settings.setZone(.top, offers: .left, false)
+        settings.setZone(.top, offers: .fill, false)
+        settings.setZone(.top, offers: .center, true)
+        settings.setZone(.right, layout: nil)
 
         let host = NSHostingView(rootView: SettingsView(settings: settings) {})
         let window = NSWindow(

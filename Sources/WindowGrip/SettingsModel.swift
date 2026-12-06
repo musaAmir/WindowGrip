@@ -55,10 +55,6 @@ final class SettingsModel: ObservableObject {
         didSet { defaults.set(snapping, forKey: "snapping"); didChange?() }
     }
 
-    @Published var layoutPicker: Bool {
-        didSet { defaults.set(layoutPicker, forKey: "layoutPicker"); didChange?() }
-    }
-
     // How close to a display edge, in points, the pointer must be to snap.
     static let snapDistanceRange: ClosedRange<Double> = 4...60
 
@@ -89,8 +85,7 @@ final class SettingsModel: ObservableObject {
         defaults.register(defaults: [
             "move": Int(CGEventFlags([.maskControl, .maskCommand]).rawValue),
             "resize": Int(CGEventFlags([.maskAlternate, .maskCommand]).rawValue),
-            "snapping": true,
-            "layoutPicker": true,
+            "snapping": false,
             "snapDistance": 20.0,
             "snapBetweenDisplays": true,
             "raiseWindow": false,
@@ -99,7 +94,6 @@ final class SettingsModel: ObservableObject {
         move = CGEventFlags(rawValue: UInt64(defaults.integer(forKey: "move")))
         resize = CGEventFlags(rawValue: UInt64(defaults.integer(forKey: "resize")))
         snapping = defaults.bool(forKey: "snapping")
-        layoutPicker = defaults.bool(forKey: "layoutPicker")
         snapDistance = defaults.double(forKey: "snapDistance")
         snapBetweenDisplays = defaults.bool(forKey: "snapBetweenDisplays")
         raiseWindow = defaults.bool(forKey: "raiseWindow")
@@ -112,19 +106,18 @@ final class SettingsModel: ObservableObject {
         updateZones { $0[edge].enabled = enabled }
     }
 
-    // The quick-snap layout is always part of the zone's picker.
-    func setZone(_ edge: SnapEdge, layout: SnapLayout) {
-        updateZones {
-            $0[edge].layout = layout
-            $0[edge].alternates.insert(layout)
-        }
+    func setZone(_ edge: SnapEdge, layout: SnapLayout?) {
+        updateZones { $0[edge].layout = layout }
     }
 
     func setZone(_ edge: SnapEdge, offers layout: SnapLayout, _ offered: Bool) {
-        guard layout != zones[edge].layout else { return }
         updateZones {
-            if offered { $0[edge].alternates.insert(layout) } else { $0[edge].alternates.remove(layout) }
+            if offered { $0[edge].picker.insert(layout) } else { $0[edge].picker.remove(layout) }
         }
+    }
+
+    func setCenterScale(_ scale: Double) {
+        updateZones { $0.centerScale = scale }
     }
 
     func resetZones() {

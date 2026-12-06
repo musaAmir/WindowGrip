@@ -54,12 +54,12 @@ struct DisplayGeometry: Equatable {
     ) -> SnapTarget? {
         guard let display = display(at: pointer, in: displays),
               let edge = display.edge(
-                at: pointer, among: displays, distance: distance, seams: seams, enabled: zones.enabledEdges
+                at: pointer, among: displays, distance: distance, seams: seams, enabled: zones.activeEdges
               ) else {
             return nil
         }
-        let layout = zones[edge].layout
-        return SnapTarget(layout: layout, frame: layout.frame(in: display.visibleFrame))
+        guard let layout = zones[edge].layout else { return nil }
+        return SnapTarget(layout: layout, frame: layout.frame(in: display.visibleFrame, centerScale: zones.centerFraction))
     }
 }
 
@@ -67,18 +67,23 @@ struct SnapCandidate: Equatable {
     let display: DisplayGeometry
     let edge: SnapEdge
     let anchor: CGPoint
+    // What a release applies when no picker layout is selected.
+    let quick: SnapLayout?
+    // The picker's layouts, and which of them is the quick-snap layout.
     let layouts: [SnapLayout]
-    let defaultIndex: Int
-    var index: Int
+    let home: Int?
+    let centerScale: CGFloat
+    var index: Int?
     var menuFrame: CGRect?
 
     var metrics: PickerMetrics {
         PickerMetrics(count: layouts.count, vertical: edge.isVertical)
     }
 
-    var target: SnapTarget {
-        let layout = layouts[index]
-        return SnapTarget(layout: layout, frame: layout.frame(in: display.visibleFrame))
+    var layout: SnapLayout? { index.map { layouts[$0] } ?? quick }
+
+    var target: SnapTarget? {
+        layout.map { SnapTarget(layout: $0, frame: $0.frame(in: display.visibleFrame, centerScale: centerScale)) }
     }
 }
 
@@ -86,22 +91,20 @@ struct SnapCandidate: Equatable {
 // no UI so the transitions can be tested.
 struct SnapTracker {
     static let exitTolerance: CGFloat = 12
+    // With no quick-snap layout in the picker, the pointer has to slide this
+    // far along the edge before a picker layout is chosen.
+    static let slideDeadZone: CGFloat = 12
 
     let displays: [DisplayGeometry]
     let distance: CGFloat
     let seams: Bool
-    let showsPicker: Bool
     let zones: SnapZones
     private(set) var candidate: SnapCandidate?
 
-    init(
-        displays: [DisplayGeometry], distance: CGFloat, seams: Bool, showsPicker: Bool,
-        zones: SnapZones = .standard
-    ) {
+    init(displays: [DisplayGeometry], distance: CGFloat, seams: Bool, zones: SnapZones = .standard) {
         self.displays = displays
         self.distance = distance
         self.seams = seams
-        self.showsPicker = showsPicker
         self.zones = zones
     }
 
@@ -110,7 +113,7 @@ struct SnapTracker {
     mutating func update(at pointer: CGPoint) {
         guard let display = DisplayGeometry.display(at: pointer, in: displays) else { candidate = nil; return }
         let zone = display.edge(
-            at: pointer, among: displays, distance: distance, seams: seams, enabled: zones.enabledEdges
+            at: pointer, among: displays, distance: distance, seams: seams, enabled: zones.activeEdges
         )
 
         if var current = candidate, current.display == display {
@@ -125,13 +128,10 @@ struct SnapTracker {
             if !entersCorner, keeps(current, at: pointer) {
                 if current.edge.isCorner {
                     if current.edge.zone(in: display.frame, distance: distance).contains(pointer) {
-                        current.index = current.defaultIndex
+                        current.index = current.home
                     }
                 } else if current.edge.isNear(pointer, in: display.frame, tolerance: distance + Self.exitTolerance) {
-                    current.index = current.edge.selection(
-                        at: pointer, from: current.anchor, itemLength: current.metrics.itemLength,
-                        defaultIndex: current.defaultIndex, count: current.layouts.count
-                    )
+                    current.index = slideSelection(for: current, at: pointer)
                 }
                 candidate = current
                 return
@@ -139,15 +139,34 @@ struct SnapTracker {
         }
 
         guard let zone else { candidate = nil; return }
-        let layouts = zones.layouts(for: zone, includingAlternates: showsPicker)
-        let defaultIndex = layouts.firstIndex(of: zones[zone].layout) ?? 0
+        let settings = zones[zone]
+        let layouts = zones.pickerLayouts(for: zone)
+        let home = settings.layout.flatMap { layouts.firstIndex(of: $0) }
         var next = SnapCandidate(
-            display: display, edge: zone, anchor: pointer, layouts: layouts, defaultIndex: defaultIndex,
-            index: defaultIndex
+            display: display, edge: zone, anchor: pointer, quick: settings.layout, layouts: layouts, home: home,
+            centerScale: zones.centerFraction, index: home
         )
-        // A picker with a single layout has nothing to choose.
-        if layouts.count > 1 { next.menuFrame = pickerFrame(for: next) }
+        // A picker that only repeats the quick-snap layout has nothing to choose.
+        if !layouts.isEmpty, layouts != [settings.layout].compactMap({ $0 }) {
+            next.menuFrame = pickerFrame(for: next)
+        }
         candidate = next
+    }
+
+    // Sliding along the edge steps through the picker from the quick-snap
+    // layout. Without one, the layout in line with the pointer is chosen once
+    // it has moved a little, and sliding back to the start chooses nothing.
+    private func slideSelection(for candidate: SnapCandidate, at pointer: CGPoint) -> Int? {
+        guard let menu = candidate.menuFrame else { return candidate.home }
+        if let home = candidate.home {
+            return candidate.edge.selection(
+                at: pointer, from: candidate.anchor, itemLength: candidate.metrics.itemLength,
+                defaultIndex: home, count: candidate.layouts.count
+            )
+        }
+        let displacement = candidate.edge.isVertical ? pointer.y - candidate.anchor.y : pointer.x - candidate.anchor.x
+        guard abs(displacement) >= Self.slideDeadZone else { return nil }
+        return candidate.metrics.index(alongside: pointer, in: menu)
     }
 
     private func keeps(_ candidate: SnapCandidate, at pointer: CGPoint) -> Bool {
@@ -165,7 +184,8 @@ struct SnapTracker {
     private func pickerFrame(for candidate: SnapCandidate) -> CGRect {
         let edge = candidate.edge
         let visible = candidate.display.visibleFrame.insetBy(dx: 10, dy: 10)
-        let placed = candidate.metrics.frame(centering: candidate.defaultIndex, on: candidate.anchor)
+        let center = candidate.home.map(CGFloat.init) ?? CGFloat(candidate.layouts.count - 1) / 2
+        let placed = candidate.metrics.frame(centering: center, on: candidate.anchor)
         var x = placed.minX
         var y = placed.minY
         if edge.isVertical {
@@ -209,7 +229,7 @@ final class SnapGuide {
     private func show(_ candidate: SnapCandidate?) {
         guard let candidate else { target = nil; panels.hide(); return }
         target = candidate.target
-        panels.showPreview(candidate.target.frame)
+        if let target { panels.showPreview(target.frame) } else { panels.hidePreview() }
         guard let frame = candidate.menuFrame else { panels.hidePicker(); return }
         panels.showPicker(frame: frame, layouts: candidate.layouts, selected: candidate.index, metrics: candidate.metrics)
     }
@@ -241,7 +261,7 @@ final class SnapPanels {
         present(panel, at: inset, grows: true)
     }
 
-    func showPicker(frame: CGRect, layouts: [SnapLayout], selected: Int, metrics: PickerMetrics) {
+    func showPicker(frame: CGRect, layouts: [SnapLayout], selected: Int?, metrics: PickerMetrics) {
         let root = LayoutPicker(layouts: layouts, selected: selected, metrics: metrics)
         let panel = picker ?? makePanel(level: .statusBar)
         if let pickerContent {
@@ -258,6 +278,8 @@ final class SnapPanels {
     }
 
     func hidePicker() { dismiss(picker) }
+
+    func hidePreview() { dismiss(preview) }
 
     func hide() {
         dismiss(preview)
@@ -354,7 +376,7 @@ final class PreviewView: NSView {
 
 struct LayoutPicker: View {
     let layouts: [SnapLayout]
-    let selected: Int
+    let selected: Int?
     let metrics: PickerMetrics
 
     var body: some View {
@@ -373,9 +395,9 @@ struct LayoutPicker: View {
             }
             .frame(width: metrics.tilesSize.width, height: metrics.tilesSize.height)
 
-            Text(layouts[min(max(selected, 0), layouts.count - 1)].title)
+            Text(selected.map { layouts[min(max($0, 0), layouts.count - 1)].title } ?? "Slide to choose")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.primary)
+                .foregroundStyle(selected == nil ? .secondary : .primary)
                 .lineLimit(1)
                 .frame(height: PickerMetrics.labelHeight)
         }

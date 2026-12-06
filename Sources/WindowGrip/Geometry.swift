@@ -53,11 +53,12 @@ struct ResizeAnchor {
 }
 
 enum SnapLayout: String, CaseIterable, Codable {
-    case fill, left, right, top, bottom, topLeft, topRight, bottomLeft, bottomRight
+    case fill, center, left, right, top, bottom, topLeft, topRight, bottomLeft, bottomRight
 
     var title: String {
         switch self {
         case .fill: "Fill"
+        case .center: "Center"
         case .left: "Left half"
         case .right: "Right half"
         case .top: "Top half"
@@ -69,7 +70,8 @@ enum SnapLayout: String, CaseIterable, Codable {
         }
     }
 
-    func frame(in bounds: CGRect) -> CGRect {
+    // `centerScale` is the share of each dimension the Center layout covers.
+    func frame(in bounds: CGRect, centerScale: CGFloat = 0.75) -> CGRect {
         let leftWidth = floor(bounds.width / 2)
         let topHeight = floor(bounds.height / 2)
         let right = bounds.minX + leftWidth
@@ -77,6 +79,13 @@ enum SnapLayout: String, CaseIterable, Codable {
 
         switch self {
         case .fill: return bounds
+        case .center:
+            let width = floor(bounds.width * centerScale)
+            let height = floor(bounds.height * centerScale)
+            return CGRect(
+                x: bounds.minX + floor((bounds.width - width) / 2), y: bounds.minY + floor((bounds.height - height) / 2),
+                width: width, height: height
+            )
         case .left:
             return CGRect(x: bounds.minX, y: bounds.minY, width: leftWidth, height: bounds.height)
         case .right:
@@ -98,6 +107,9 @@ enum SnapLayout: String, CaseIterable, Codable {
 
     func align(size: CGSize, in destination: CGRect) -> CGPoint {
         // Keep the outside edge aligned when an app imposes its own minimum size.
+        if self == .center {
+            return CGPoint(x: destination.midX - size.width / 2, y: destination.midY - size.height / 2)
+        }
         let trailing = self == .right || self == .topRight || self == .bottomRight
         let bottom = self == .bottom || self == .bottomLeft || self == .bottomRight
         return CGPoint(
@@ -302,6 +314,14 @@ struct PickerMetrics: Equatable {
         )
     }
 
+    // The tile in line with `pointer` along the picker, even when the
+    // pointer is off the picker itself.
+    func index(alongside pointer: CGPoint, in frame: CGRect) -> Int {
+        let area = tileArea(in: frame)
+        let offset = vertical ? pointer.y - area.minY : pointer.x - area.minX
+        return min(count - 1, max(0, Int(floor(offset / itemLength))))
+    }
+
     // Only the tiles choose a layout; the label strip and padding don't.
     func index(at pointer: CGPoint, in frame: CGRect) -> Int? {
         let area = tileArea(in: frame)
@@ -310,10 +330,11 @@ struct PickerMetrics: Equatable {
         return min(count - 1, max(0, Int(offset / itemLength)))
     }
 
-    // Places the panel so tile `index` is centered on `point`.
-    func frame(centering index: Int, on point: CGPoint) -> CGRect {
+    // Places the panel so tile `index` is centered on `point`. A fractional
+    // index centers a spot between tiles.
+    func frame(centering index: CGFloat, on point: CGPoint) -> CGRect {
         let size = size
-        let along = (CGFloat(index) + 0.5) * itemLength
+        let along = (index + 0.5) * itemLength
         let x = vertical ? point.x - size.width / 2 : point.x - along - (size.width - tilesSize.width) / 2
         let y = vertical ? point.y - along - Self.padding : point.y - Self.padding - Self.item.height / 2
         return CGRect(origin: CGPoint(x: x, y: y), size: size)

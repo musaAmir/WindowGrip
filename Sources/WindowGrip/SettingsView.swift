@@ -123,36 +123,17 @@ struct SettingsView: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 toggle(
-                    "Snap at display edges",
-                    detail: "Move to the top to fill, a side for half, or a corner for a quarter. Release the shortcut to snap.",
-                    value: $settings.snapping
-                )
-                distance
-                    .disabled(!settings.snapping)
-                toggle(
-                    "Snap at edges between displays",
-                    detail: "Treat sides shared with another display like outer edges. Turn off to move windows across displays without a preview.",
-                    value: $settings.snapBetweenDisplays
-                )
-                .disabled(!settings.snapping)
-                toggle(
-                    "Show alternate layouts",
-                    detail: "Show a picker at the edge. Slide along the edge or over a layout to choose it.",
-                    value: $settings.layoutPicker
-                )
-                .disabled(!settings.snapping)
-                toggle(
                     "Bring the window forward",
                     detail: "Raise the window when you start moving or resizing it.",
                     value: $settings.raiseWindow
                 )
-                Divider()
                 toggle(
                     "Pause WindowGrip",
                     detail: "Stop watching for shortcuts until you turn this off. Also available from the menu bar.",
                     value: $settings.paused
                 )
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
             .background(cardBackground, in: RoundedRectangle(cornerRadius: 10))
         }
@@ -189,51 +170,102 @@ struct SettingsView: View {
 
     private var zones: some View {
         VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Snap zones")
-                    .font(.headline)
-                Spacer()
-                Button("Restore Defaults") { settings.resetZones() }
-                    .controlSize(.small)
-                    .disabled(settings.zones == .standard)
-            }
-            Text("Choose which edges and corners snap, where a quick release puts the window, and which layouts each picker offers.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text("Snap zones")
+                .font(.headline)
 
-            VStack(spacing: 0) {
-                ForEach(Self.edges, id: \.self) { zoneRow($0) }
-                Divider().padding(.vertical, 4)
-                ForEach(Self.corners, id: \.self) { zoneRow($0) }
+            VStack(alignment: .leading, spacing: 12) {
+                toggle(
+                    "Snap at screen edges",
+                    detail: "Drag a window to an edge or corner to snap it into place. Optional; moving and resizing work either way.",
+                    value: $settings.snapping
+                )
+                if settings.snapping {
+                    Divider()
+                    distance
+                    toggle(
+                        "Snap at edges between displays",
+                        detail: "Treat sides shared with another display like outer edges. Turn off to move windows across displays without a preview.",
+                        value: $settings.snapBetweenDisplays
+                    )
+                    centerSize
+                }
             }
-            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
             .background(cardBackground, in: RoundedRectangle(cornerRadius: 10))
+
+            if settings.snapping {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Choose what each edge and corner does when you release there, and which layouts its picker offers. Any of them can be left empty.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 12)
+                    Button("Restore Defaults") { settings.resetZones() }
+                        .controlSize(.small)
+                        .disabled(settings.zones == .standard)
+                }
+                .padding(.top, 4)
+
+                VStack(spacing: 0) {
+                    ForEach(Self.edges, id: \.self) { zoneRow($0) }
+                    Divider().padding(.vertical, 4)
+                    ForEach(Self.corners, id: \.self) { zoneRow($0) }
+                }
+                .padding(.vertical, 6)
+                .background(cardBackground, in: RoundedRectangle(cornerRadius: 10))
+            }
         }
-        .disabled(!settings.snapping)
+    }
+
+    private var centerSize: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("Center size")
+                    .fontWeight(.medium)
+                Spacer()
+                Text("\(Int((settings.zones.centerFraction * 100).rounded()))%")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            Slider(
+                value: Binding(get: { settings.zones.centerScale }, set: { settings.setCenterScale($0) }),
+                in: SnapZones.centerScaleRange, step: 0.05
+            ) {
+                Text("Center size")
+            }
+            .labelsHidden()
+            .controlSize(.small)
+            Text("How much of the display a window covers when it snaps to Center.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 
     private func zoneRow(_ edge: SnapEdge) -> some View {
         let zone = settings.zones[edge]
-        let offered = settings.zones.layouts(for: edge, includingAlternates: true)
+        let offered = zone.picker
         return HStack(spacing: 10) {
             ZoneGlyph(edge: edge)
                 .frame(width: 26, height: 18)
-                .foregroundStyle(zone.enabled ? Color.primary : Color.secondary.opacity(0.5))
+                .foregroundStyle(zone.isActive ? Color.primary : Color.secondary.opacity(0.5))
                 .accessibilityHidden(true)
             Text(edge.title)
                 .fontWeight(.medium)
-                .foregroundStyle(zone.enabled ? .primary : .secondary)
+                .foregroundStyle(zone.isActive ? .primary : .secondary)
             Spacer(minLength: 6)
 
-            Picker("Snaps to", selection: Binding(
+            Picker("Quick snap", selection: Binding(
                 get: { settings.zones[edge].layout },
                 set: { settings.setZone(edge, layout: $0) }
             )) {
-                ForEach(SnapLayout.allCases, id: \.self) { Text($0.title).tag($0) }
+                Text("None").tag(SnapLayout?.none)
+                Divider()
+                ForEach(SnapLayout.allCases, id: \.self) { Text($0.title).tag(SnapLayout?.some($0)) }
             }
             .labelsHidden()
             .frame(width: 162)
+            .disabled(!zone.enabled)
             .help("Where the window goes when you release at the \(edge.title.lowercased())")
 
             Menu {
@@ -243,15 +275,14 @@ struct SettingsView: View {
                             get: { offered.contains(layout) },
                             set: { settings.setZone(edge, offers: layout, $0) }
                         ))
-                        .disabled(layout == zone.layout)
                     }
                 }
             } label: {
-                Text(offered.count == 1 ? "No picker" : "\(offered.count) layouts")
+                Text(offered.isEmpty ? "No picker" : offered.count == 1 ? "1 layout" : "\(offered.count) layouts")
             }
             .fixedSize()
             .frame(width: 96, alignment: .leading)
-            .disabled(!settings.layoutPicker)
+            .disabled(!zone.enabled)
             .help("Layouts shown in the picker at the \(edge.title.lowercased())")
 
             Toggle("Snap at the \(edge.title.lowercased())", isOn: Binding(
