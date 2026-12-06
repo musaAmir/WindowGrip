@@ -38,8 +38,9 @@ rm -rf "$release_dir"
 mkdir -p "$release_dir"
 
 # Universal binary, assembled into the bundle by build.sh.
-built="$(WINDOWGRIP_SIGN_IDENTITY="$identity" ./build.sh --arch arm64 --arch x86_64 | tail -n 1)"
-ditto "$built" "$app"
+# Built straight into the release folder so the everyday build/WindowGrip.app
+# keeps its Apple Development signature (and its Accessibility access).
+WINDOWGRIP_APP_DIR="$app" WINDOWGRIP_SIGN_IDENTITY="$identity" ./build.sh --arch arm64 --arch x86_64 >/dev/null
 archs="$(lipo -archs "$app/Contents/MacOS/WindowGrip")"
 if [[ "$archs" != *arm64* || "$archs" != *x86_64* ]]; then
     echo "Expected a universal binary, got: $archs" >&2

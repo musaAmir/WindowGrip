@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 swift build "$@" -c release
 bin_dir="$(swift build "$@" -c release --show-bin-path)"
-app_dir="$PWD/build/WindowGrip.app"
+app_dir="${WINDOWGRIP_APP_DIR:-$PWD/build/WindowGrip.app}"
 
 mkdir -p "$app_dir/Contents/MacOS"
 install -m 755 "$bin_dir/WindowGrip" "$app_dir/Contents/MacOS/WindowGrip"
@@ -26,7 +26,7 @@ if [[ -z "$identity" ]]; then
 fi
 if [[ -n "$identity" ]]; then
     codesign --force --options runtime --sign "$identity" "$app_dir"
-    echo "Signed with an Apple Development identity" >&2
+    echo "Signed with ${identity%%:*}" >&2
 else
     codesign --force --sign - "$app_dir"
     echo "Signed ad hoc; Accessibility access will reset after each rebuild" >&2
