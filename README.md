@@ -15,8 +15,8 @@ Open WindowGrip’s settings and enable it under **System Settings → Privacy &
 
 ## Gestures
 
-- **Move** with ⌃⌘ (Control and Command). Point anywhere inside a window, hold both keys, and move your pointer.
-- **Resize** with ⌥⌘ (Option and Command). Point near a window edge or corner before holding the keys to choose what moves. Starting in the center resizes from the bottom right.
+- **Move** with ⌥⌘ (Option and Command). Point anywhere inside a window, hold both keys, and move your pointer.
+- **Resize** with ⌃⌘ (Control and Command). Point near a window edge or corner before holding the keys to choose what moves. Starting in the center resizes from the bottom right.
 - **Snap** while moving, once **Snap at screen edges** is on in settings. Bring the pointer near the top to fill the usable display, a side for half, or a corner for a quarter. Release the modifiers to apply the preview. **Snap distance** in settings sets how close to the edge you need to be.
 - **Choose a layout** from the picker that appears with the preview. Slide along the edge or over a layout before releasing. Sliding along an edge into a corner switches to the corner's layouts. The preview and the label under the picker always show where the window will land. Move back into the display to dismiss the picker and keep dragging.
 

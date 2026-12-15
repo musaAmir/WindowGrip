@@ -83,8 +83,8 @@ final class SettingsModel: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: [
-            "move": Int(CGEventFlags([.maskControl, .maskCommand]).rawValue),
-            "resize": Int(CGEventFlags([.maskAlternate, .maskCommand]).rawValue),
+            "move": Int(CGEventFlags([.maskAlternate, .maskCommand]).rawValue),
+            "resize": Int(CGEventFlags([.maskControl, .maskCommand]).rawValue),
             "snapping": false,
             "snapDistance": 20.0,
             "snapBetweenDisplays": true,
