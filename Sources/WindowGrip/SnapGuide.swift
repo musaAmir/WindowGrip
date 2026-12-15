@@ -408,7 +408,7 @@ struct LayoutPicker: View {
     }
 }
 
-private struct LayoutGlyph: View {
+struct LayoutGlyph: View {
     let layout: SnapLayout
 
     var body: some View {

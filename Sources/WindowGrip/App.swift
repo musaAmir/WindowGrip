@@ -7,23 +7,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = SettingsModel()
     private let loginItem = LoginItem()
     private let updates = UpdateController()
+    private let router = SettingsRouter()
     private lazy var input = InputController(settings: settings)
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
+    private let panel = NSPopover()
     private var statusObserver: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         self.statusItem = statusItem
         statusItem.button?.image = NSImage(systemSymbolName: "macwindow.on.rectangle", accessibilityDescription: "WindowGrip")
-        statusItem.button?.toolTip = "WindowGrip"
-        statusItem.menu = NSMenu()
-        statusObserver = settings.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.updateStatusMenu() }
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(togglePanel)
+
+        let content = MenuPanel(
+            settings: settings, loginItem: loginItem, updates: updates,
+            openSettings: { [weak self] in self?.showSettings() },
+            requestAccessibility: { [weak self] in self?.requestAccessibility() }
+        )
+        let host = NSHostingController(rootView: content)
+        host.sizingOptions = .preferredContentSize
+        panel.contentViewController = host
+        panel.behavior = .transient
+        panel.animates = true
+
+        // The icon dims while gestures are off.
+        statusObserver = settings.$status.combineLatest(settings.$paused).sink { [weak self] status, paused in
+            DispatchQueue.main.async {
+                self?.statusItem?.button?.appearsDisabled = status != .active || paused
+                self?.statusItem?.button?.toolTip = "WindowGrip – \(status.title)"
+            }
         }
         input.start()
         updates.start()
-        updateStatusMenu()
         if !AXIsProcessTrusted() { showSettings() }
     }
 
@@ -38,77 +55,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    private func updateStatusMenu() {
-        guard let menu = statusItem?.menu else { return }
-        menu.removeAllItems()
-
-        let title: String
-        switch settings.status {
-        case .active: title = "WindowGrip is active"
-        case .paused: title = "WindowGrip is paused"
-        case .needsAccessibility: title = "Accessibility access required"
-        case .unavailable: title = "Gesture monitoring unavailable"
+    @objc private func togglePanel() {
+        guard let button = statusItem?.button else { return }
+        if panel.isShown {
+            panel.performClose(nil)
+        } else {
+            // The user may have changed Login Items in System Settings meanwhile.
+            loginItem.refresh()
+            NSApp.activate()
+            panel.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
-        menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
-        menu.addItem(.separator())
-        if settings.status == .active {
-            menu.addItem(withTitle: "Move   \(ModifierKey.symbols(for: settings.move))", action: nil, keyEquivalent: "")
-            menu.addItem(withTitle: "Resize   \(ModifierKey.symbols(for: settings.resize))", action: nil, keyEquivalent: "")
-            menu.addItem(.separator())
-        }
-        menu.addItem(withTitle: "About WindowGrip", action: #selector(showAbout), keyEquivalent: "").target = self
-        let check = menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
-        check.target = self
-        check.isEnabled = updates.canCheckForUpdates
-        let pause = menu.addItem(
-            withTitle: settings.paused ? "Resume Gestures" : "Pause Gestures",
-            action: #selector(togglePause), keyEquivalent: ""
-        )
-        pause.target = self
-        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit WindowGrip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
-    @objc private func showAbout() {
-        NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(nil)
-    }
-
-    @objc private func checkForUpdates() {
-        updates.checkForUpdates()
-    }
-
-    @objc private func togglePause() {
-        settings.paused.toggle()
-    }
-
-    @objc private func showSettings() {
+    private func showSettings(page: SettingsPage? = nil) {
+        panel.performClose(nil)
+        if let page { router.page = page }
         if settingsWindow == nil {
-            let view = SettingsView(settings: settings, loginItem: loginItem, updates: updates) { [weak self] in
+            let view = SettingsView(settings: settings, loginItem: loginItem, updates: updates, router: router) { [weak self] in
                 self?.requestAccessibility()
             }
 
             let window = NSWindow(
-                contentRect: CGRect(x: 0, y: 0, width: 600, height: 620),
-                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                contentRect: CGRect(x: 0, y: 0, width: 720, height: 540),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                 backing: .buffered, defer: false
             )
             window.title = "WindowGrip Settings"
-            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.toolbarStyle = .unified
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(rootView: view)
-            window.setContentSize(NSSize(width: 600, height: 620))
-            window.contentMinSize = NSSize(width: 560, height: 420)
+            window.setContentSize(NSSize(width: 720, height: 540))
+            window.contentMinSize = NSSize(width: 640, height: 440)
             window.center()
-            window.setFrameAutosaveName("WindowGripSettings")
-            // A frame saved by an older, narrower version would clip the zone rows.
-            if let size = window.contentView?.frame.size, size.width < window.contentMinSize.width {
-                window.setContentSize(NSSize(width: 600, height: max(size.height, 620)))
-            }
+            window.setFrameAutosaveName("WindowGripSettings.v2")
             settingsWindow = window
         }
-        // The user may have changed Login Items in System Settings meanwhile.
         loginItem.refresh()
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)

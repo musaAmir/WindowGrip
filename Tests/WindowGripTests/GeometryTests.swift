@@ -596,5 +596,49 @@ final class GeometryTests: XCTestCase {
             try png.write(to: out.appendingPathComponent("\(name).png"))
         }
     }
-}
+    // Renders the settings pages and the menu bar panel for design review:
+    // WINDOWGRIP_SETTINGS_RENDER=<dir> swift test --filter testRenderSettingsForReview
+    func testRenderSettingsForReview() throws {
+        guard let dir = ProcessInfo.processInfo.environment["WINDOWGRIP_SETTINGS_RENDER"] else {
+            throw XCTSkip("Set WINDOWGRIP_SETTINGS_RENDER to render the settings window")
+        }
+        _ = NSApplication.shared
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        NSApp.applicationIconImage = NSImage(contentsOf: root.appendingPathComponent("Icon/WindowGrip-Default-1024.png"))
 
+        func render(_ view: some View, size: CGSize, appearance: NSAppearance.Name, name: String) throws {
+            let host = NSHostingView(rootView: view.environment(\.controlActiveState, .key))
+            host.appearance = NSAppearance(named: appearance)
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
+                                  styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: appearance)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+                .write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+        }
+
+        for (scheme, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            let suite = "WindowGripTests.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let settings = SettingsModel(defaults: defaults)
+            settings.setStatus(.active)
+            settings.snapping = true
+            let loginItem = LoginItem()
+            let updates = UpdateController()
+            for page in SettingsPage.allCases {
+                let view = SettingsView(settings: settings, loginItem: loginItem, updates: updates,
+                                        router: SettingsRouter(page: page)) {}
+                try render(view, size: CGSize(width: 720, height: page == .snapZones ? 1000 : 540),
+                           appearance: appearance, name: "\(page.rawValue)-\(scheme)")
+            }
+            let panel = MenuPanel(settings: settings, loginItem: loginItem, updates: updates,
+                                  openSettings: {}, requestAccessibility: {})
+            try render(panel, size: CGSize(width: 300, height: 330), appearance: appearance, name: "panel-\(scheme)")
+        }
+    }
+}
