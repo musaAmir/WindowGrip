@@ -13,7 +13,20 @@ profile="${WINDOWGRIP_NOTARY_PROFILE:?Set WINDOWGRIP_NOTARY_PROFILE}"
 volume="WindowGrip"
 mount="/Volumes/$volume"
 work="$(mktemp -d "${TMPDIR:-/tmp}/windowgrip-dmg.XXXXXX")"
-trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+# With "open folders in tabs" on, Finder opens the disk as a tab in another window and the
+# layout below lands there instead of in the image. Turn it off while we work.
+spawn_tab="$(defaults read com.apple.finder FinderSpawnTab 2>/dev/null || echo unset)"
+restore() {
+    hdiutil detach "$mount" >/dev/null 2>&1 || true
+    rm -rf "$work"
+    case "$spawn_tab" in
+        unset) defaults delete com.apple.finder FinderSpawnTab 2>/dev/null || true ;;
+        1) defaults write com.apple.finder FinderSpawnTab -bool true ;;
+        *) defaults write com.apple.finder FinderSpawnTab -bool false ;;
+    esac
+}
+trap restore EXIT
+defaults write com.apple.finder FinderSpawnTab -bool false
 
 xcrun stapler validate "$app" >/dev/null
 if [[ -e "$mount" ]]; then
@@ -59,9 +72,26 @@ tell application "Finder"
     end tell
 end tell
 OSA
-# Finder writes .DS_Store lazily; wait for it so the layout ships.
-for _ in $(seq 1 20); do [[ -s "$mount/.DS_Store" ]] && break; sleep 0.5; done
-[[ -s "$mount/.DS_Store" ]] || { echo "Finder didn't save the window layout." >&2; exit 1; }
+# Finder writes .DS_Store lazily; wait until it holds the icon view with the background.
+layout_saved=""
+for _ in $(seq 1 30); do
+    python3 - "$mount/.DS_Store" <<'PY' 2>/dev/null && { layout_saved=1; break; }
+import plistlib, re, sys
+data = open(sys.argv[1], "rb").read()
+for m in re.finditer(rb"bplist00", data):
+    for end in range(m.start() + 40, min(len(data), m.start() + 4000)):
+        try:
+            view = plistlib.loads(data[m.start():end])
+        except Exception:
+            continue
+        if view.get("backgroundType") == 2 and view.get("iconSize") == 112:
+            sys.exit(0)
+        break
+sys.exit(1)
+PY
+    sleep 0.5
+done
+[[ -n "$layout_saved" ]] || { echo "Finder didn't save the installer layout (background, icon size)." >&2; exit 1; }
 chmod -Rf go-w "$mount" || true
 sync
 hdiutil detach "$mount" >/dev/null
