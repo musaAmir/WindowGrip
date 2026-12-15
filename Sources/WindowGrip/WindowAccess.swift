@@ -6,7 +6,7 @@ struct SnapTarget {
     let frame: CGRect
 }
 
-final class AccessibleWindow {
+final class AccessibleWindow: GrabbedWindow {
     private static let timeout: Float = 0.25
     private static let enhancedUI = "AXEnhancedUserInterface"
     private static let system: AXUIElement = {
@@ -44,12 +44,13 @@ final class AccessibleWindow {
         self.actualSize = frame.size
     }
 
-    static func under(_ pointer: CGPoint, mode: GestureMode) -> AccessibleWindow? {
+    static func under(_ pointer: CGPoint, mode: GestureMode) -> GrabbedWindow? {
         var hit: AXUIElement?
         if AXUIElementCopyElementAtPosition(system, Float(pointer.x), Float(pointer.y), &hit) == .success,
            let hit {
             var pid: pid_t = 0
-            guard AXUIElementGetPid(hit, &pid) == .success, pid != getpid() else { return nil }
+            guard AXUIElementGetPid(hit, &pid) == .success else { return nil }
+            if pid == getpid() { return OwnWindow.under(pointer, mode: mode) }
             if let window = containingWindow(hit) {
                 return AccessibleWindow(window, at: pointer, mode: mode)
             }
@@ -66,8 +67,8 @@ final class AccessibleWindow {
                   let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary),
                   frame.contains(pointer),
                   let pid = info[kCGWindowOwnerPID as String] as? pid_t else { continue }
-            guard pid != getpid(),
-                  let candidates = attribute(AXUIElementCreateApplication(pid), kAXWindowsAttribute) as? [AXUIElement],
+            if pid == getpid() { return OwnWindow.under(pointer, mode: mode) }
+            guard let candidates = attribute(AXUIElementCreateApplication(pid), kAXWindowsAttribute) as? [AXUIElement],
                   let window = candidates.first(where: { candidate in
                       guard let candidateFrame = Self.frame(of: candidate) else { return false }
                       return abs(candidateFrame.minX - frame.minX) <= 2

@@ -19,7 +19,7 @@ final class WindowGesture {
     let start: CGPoint
 
     // Only the worker accesses the target window and its geometry.
-    private var window: AccessibleWindow?
+    private var window: GrabbedWindow?
     private var resizeAnchor: ResizeAnchor?
     private var hasBegunWindowChanges = false
     private var shouldRaise = false
@@ -96,13 +96,13 @@ final class WindowGesture {
         }
     }
 
-    private func beginWindowChanges(_ window: AccessibleWindow) {
+    private func beginWindowChanges(_ window: GrabbedWindow) {
         guard !hasBegunWindowChanges else { return }
         window.begin(raise: shouldRaise)
         hasBegunWindowChanges = true
     }
 
-    private func applyDrag(at point: CGPoint, to window: AccessibleWindow) {
+    private func applyDrag(at point: CGPoint, to window: GrabbedWindow) {
         let delta = CGPoint(x: point.x - start.x, y: point.y - start.y)
         let frame = window.originalFrame
         if let resizeAnchor {
