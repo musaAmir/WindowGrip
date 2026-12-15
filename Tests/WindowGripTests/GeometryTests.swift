@@ -541,5 +541,60 @@ final class GeometryTests: XCTestCase {
         let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
         try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("settings.png"))
     }
+
+    // Set WINDOWGRIP_SITE_ASSETS to render the website's product images (light appearance, real icon).
+    @MainActor
+    func testRenderWebsiteAssets() throws {
+        guard let dir = ProcessInfo.processInfo.environment["WINDOWGRIP_SITE_ASSETS"] else {
+            throw XCTSkip("Set WINDOWGRIP_SITE_ASSETS to render website images")
+        }
+        _ = NSApplication.shared
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        NSApp.applicationIconImage = NSImage(contentsOf: root.appendingPathComponent("Icon/WindowGrip-Default-1024.png"))
+        let out = URL(fileURLWithPath: dir)
+
+        func write(_ view: NSView, _ name: String) throws {
+            view.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            // Render at 2x so the images stay sharp on Retina displays.
+            let rep = try XCTUnwrap(NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width * 2), pixelsHigh: Int(view.bounds.height * 2),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+            ))
+            rep.size = view.bounds.size
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: out.appendingPathComponent(name))
+        }
+
+        for (name, snapping, height) in [("shortcuts", false, 252.0)] {
+            let suite = "WindowGripTests.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let settings = SettingsModel(defaults: defaults)
+            settings.setStatus(.active)
+            settings.snapping = snapping
+            // An offscreen window is never key; render controls as they look in the active window.
+            let host = NSHostingView(rootView: SettingsView(settings: settings, loginItem: LoginItem(), updates: UpdateController()) {}
+                .environment(\.controlActiveState, .key))
+            host.appearance = NSAppearance(named: .aqua)
+            let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 600, height: height), styleMask: [.titled], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .aqua)
+            window.contentView = host
+            try write(host, "\(name).png")
+        }
+
+        for (name, edge, selected) in [("picker-top", SnapEdge.top, 1), ("picker-corner", .topLeft, 0)] {
+            let metrics = PickerMetrics(count: edge.layouts.count, vertical: edge.isVertical)
+            let view = LayoutPicker(layouts: edge.layouts, selected: selected, metrics: metrics)
+                .padding(24)
+                .environment(\.colorScheme, .light)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 3
+            let image = try XCTUnwrap(renderer.nsImage)
+            let png = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation))?.representation(using: .png, properties: [:]))
+            try png.write(to: out.appendingPathComponent("\(name).png"))
+        }
+    }
 }
 

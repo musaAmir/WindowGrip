@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="description" content="Move and resize any Mac window from anywhere inside it. Hold a shortcut, move your pointer. WindowGrip is a small, free, notarized menu bar app for macOS.">
+  <meta property="og:title" content="WindowGrip — Grab any window. From anywhere.">
+  <meta property="og:description" content="Hold a shortcut and move your pointer. A small, free menu bar app for moving and resizing Mac windows.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://windowgrip.vercel.app/">
+  <meta property="og:image" content="https://windowgrip.vercel.app/assets/app-icon-512.png">
+  <link rel="canonical" href="https://windowgrip.vercel.app/">
+  <link rel="icon" href="assets/app-icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/app-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>WindowGrip — Grab any window. From anywhere.</title>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+    <symbol id="arrow-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4M18 9h4m-4 6h4"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6m4-6v6"/></symbol>
+  </defs></svg>
+
+  <header class="header wrap">
+    <a class="brand" href="#" aria-label="WindowGrip home"><span class="brand-glyph" aria-hidden="true"><i></i></span>WindowGrip</a>
+    <nav aria-label="Main navigation"><a href="#how">How it works</a><a href="#snap">Snap zones</a><a href="#questions">Good to know</a></nav>
+    <a class="button button-small" href="#download">Get WindowGrip <svg><use href="#arrow-down"/></svg></a>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <p class="eyebrow"><span class="status-dot"></span> A LITTLE UTILITY FOR YOUR MAC</p>
+      <h1 id="hero-title">Grab any window.<br><span>From anywhere.</span></h1>
+      <p class="hero-description">Hold a shortcut and move your pointer.<br>No title bar hunting. No corner chasing.</p>
+      <a class="button" href="downloads/WindowGrip-1.0.0.dmg" download>Download for Mac <svg><use href="#arrow-down"/></svg></a>
+      <p class="download-meta">Free <span>·</span> macOS 14+ <span>·</span> Apple silicon &amp; Intel</p>
+      <a class="release-note" href="#install-note">v1.0.0 · Signed and notarized by Apple <span aria-hidden="true">↗</span></a>
+
+      <div class="product-scene" id="demo" aria-label="Interactive preview of WindowGrip on a Mac desktop">
+        <div class="desktop-bar" aria-hidden="true">
+          <span class="desktop-left"><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span>Window</span></span>
+          <span class="desktop-right"><span class="menu-icon"><span class="brand-glyph"><i></i></span></span><time>Fri 9:41</time></span>
+        </div>
+        <div class="desktop" data-desktop>
+          <div class="snap-preview" data-preview hidden></div>
+          <article class="demo-window window-notes" data-window style="--x:7%;--y:15%;--w:46%;--h:66%">
+            <div class="titlebar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span>Trip notes</span></div>
+            <div class="window-body">
+              <h4>Lisbon, three days</h4>
+              <p>Ferry to Cacilhas at nine. Lunch by the water, then the long walk up to the castle before the light goes.</p>
+              <ul><li>Tram 28 early, before the queues</li><li>Book the fado place on Friday</li><li>Pastéis from the corner shop</li></ul>
+            </div>
+          </article>
+          <article class="demo-window window-palette" data-window style="--x:58%;--y:30%;--w:34%;--h:52%">
+            <div class="titlebar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span>Palette</span></div>
+            <div class="window-body swatches" aria-hidden="true"><i style="--c:#d9a38b"></i><i style="--c:#8fa7b8"></i><i style="--c:#c9c08f"></i><i style="--c:#9a8fb0"></i><i style="--c:#7f9c88"></i><i style="--c:#d6c6b8"></i></div>
+          </article>
+        </div>
+        <div class="demo-hud" data-hud>
+          <p class="hud-line" aria-live="polite" data-status>Point at a window, hold <kbd>⌃</kbd><kbd>⌘</kbd> and move.</p>
+          <div class="hud-controls">
+            <div class="segments" role="group" aria-label="Without a keyboard, choose what dragging does">
+              <button type="button" data-mode="move" aria-pressed="true">Move</button>
+              <button type="button" data-mode="resize" aria-pressed="false">Resize</button>
+            </div>
+            <button type="button" class="snap-toggle" data-snap aria-pressed="true">Snap zones</button>
+          </div>
+        </div>
+      </div>
+      <p class="scene-caption"><b>Try it right here: <kbd>⌃</kbd><kbd>⌘</kbd> moves, <kbd>⌥</kbd><kbd>⌘</kbd> resizes.</b> <span>Interactive preview. No keyboard? Pick Move or Resize and drag.</span></p>
+    </section>
+
+    <section class="features wrap section-space" id="how" aria-labelledby="how-title">
+      <div class="section-heading"><p class="eyebrow">POINT. HOLD. MOVE.</p><h2 id="how-title">The window follows.<br>Wherever you point.</h2><p>No more aiming for a thin title bar or a two-pixel corner.<br>Every window becomes easy to grab.</p></div>
+      <div class="feature-layout">
+        <div class="display-card">
+          <img class="shortcut-shot" src="assets/shortcuts.png" alt="WindowGrip settings showing Move set to Control Command and Resize set to Option Command" width="600" height="252" loading="lazy">
+          <div class="card-copy"><span class="mini-eyebrow">YOUR SHORTCUTS, YOUR WAY</span><h3>Two shortcuts.<br>Pick your own keys.</h3><p>Move starts as ⌃⌘ and Resize as ⌥⌘. Choose any mix of ⌃ ⌥ ⇧ ⌘ and fn instead.</p></div>
+        </div>
+        <div class="feature-list">
+          <article><div><h3>Move from anywhere inside.</h3><p>Point anywhere in a window, hold your shortcut, and move. No click, no drag. Let go of the keys and it stays put.</p></div></article>
+          <article><div><h3>Resize from the nearest edge.</h3><p>Point near a corner and that corner follows. Near an edge, that edge. In the middle, the bottom-right corner.</p></div></article>
+          <article><div><h3>Every display, every app.</h3><p>Works across all your displays and with most apps. It lives in the menu bar, not in your Dock.</p></div></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="snap section-space" id="snap" aria-labelledby="snap-title"><div class="wrap snap-inner">
+      <div class="snap-copy">
+        <p class="eyebrow">OPTIONAL, AND OFF BY DEFAULT</p>
+        <h2 id="snap-title">Snap, if you like.</h2>
+        <p>Turn on snap zones and a soft preview appears as your pointer nears an edge or corner. Let go to snap. Slide along the edge to choose another layout.</p>
+        <ul class="snap-points">
+          <li><b>Halves, quarters, fill and center.</b> Choose what each edge and corner offers, or turn any of them off.</li>
+          <li><b>Center, at your size.</b> A centered window that covers 75% of the display, or anything from 50 to 95%.</li>
+          <li><b>Made for more than one display.</b> Sides shared by two displays can snap like outer edges.</li>
+          <li><b>Your distance.</b> Decide how close to the edge the preview appears.</li>
+        </ul>
+      </div>
+      <div class="snap-visual">
+        <figure class="picker-shot"><img src="assets/picker-top.png" alt="Snap layout picker at the top edge offering left half, fill and right half" width="222" height="124" loading="lazy"><figcaption>At the top edge</figcaption></figure>
+        <figure class="picker-shot"><img src="assets/picker-corner.png" alt="Snap layout picker at the top-left corner offering quarter layouts" width="222" height="124" loading="lazy"><figcaption>In a corner</figcaption></figure>
+      </div>
+    </div></section>
+
+    <section class="philosophy section-space" aria-labelledby="philosophy-title"><div class="wrap philosophy-inner">
+      <div class="philosophy-heading"><p class="eyebrow">LESS, BUT CONSIDERED.</p><h2 id="philosophy-title">Light on your Mac.<br><span>Out of your way.</span></h2><p>A utility should do one thing well.<br>And ask very little in return.</p></div>
+      <div class="principles">
+        <article><svg class="principle-icon"><use href="#chip"/></svg><div><h3>Native to the Mac.</h3><p>Built with Swift, AppKit and SwiftUI. About 5 MB to download, for Apple silicon and Intel.</p></div></article>
+        <article><svg class="principle-icon"><use href="#pause"/></svg><div><h3>Quiet until you need it.</h3><p>WindowGrip does nothing until you hold a shortcut. Pause it from the menu bar at any time.</p></div></article>
+        <article><svg class="principle-icon"><use href="#lock"/></svg><div><h3>Your Mac stays yours.</h3><p>No account. No analytics. The only connection it makes is a daily update check to windowgrip.vercel.app, which you can turn off.</p></div></article>
+      </div>
+    </div></section>
+
+    <section class="questions wrap section-space" id="questions" aria-labelledby="questions-title"><div><p class="eyebrow">A FEW DETAILS</p><h2 id="questions-title">Good to know.</h2><p>Small app. Straight answers.</p></div>
+      <div class="faq-list">
+        <details><summary>Will it work on my Mac?<svg><use href="#plus"/></svg></summary><div class="answer"><p>WindowGrip needs macOS 14 Sonoma or later and runs on both Apple silicon and Intel Macs. It works with most apps; a few windows that don’t allow moving or resizing stay where they are.</p></div></details>
+        <details id="install-note"><summary>How do I install it?<svg><use href="#plus"/></svg></summary><div class="answer"><p>Open the disk image and drag WindowGrip into your Applications folder. Open it from there and look for its icon in your menu bar.</p><p>WindowGrip is signed with a Developer ID and notarized by Apple, so it opens without a warning. You can turn on “Open at login” in its settings.</p></div></details>
+        <details><summary>Why does it ask for Accessibility access?<svg><use href="#plus"/></svg></summary><div class="answer"><p>macOS only lets apps move and resize other apps’ windows with Accessibility permission. WindowGrip uses it for that and nothing else. Turn it on once in System Settings › Privacy &amp; Security › Accessibility.</p></div></details>
+        <details><summary>Will it get in the way of my other apps?<svg><use href="#plus"/></svg></summary><div class="answer"><p>WindowGrip reacts only while you hold one of its two shortcuts. If another app uses the same keys, choose a different combination in WindowGrip’s settings.</p></div></details>
+        <details><summary>How do updates work?<svg><use href="#plus"/></svg></summary><div class="answer"><p>WindowGrip checks for a new version once a day and asks before downloading or installing anything. You can turn automatic checks off, or choose “Check for Updates…” from its menu at any time.</p></div></details>
+        <details><summary>Is it really free?<svg><use href="#plus"/></svg></summary><div class="answer"><p>Yes. No subscription, no sign-up, no account.</p></div></details>
+      </div>
+    </section>
+
+    <section class="download-section wrap" id="download" aria-labelledby="download-title"><div class="download-panel"><img class="app-icon" src="assets/app-icon.png" alt="WindowGrip app icon" width="92" height="92" loading="lazy"><p class="eyebrow">ONE SHORTCUT AWAY.</p><h2 id="download-title">Back to your work.</h2><p>Every window, within easy reach.</p><a class="button" href="downloads/WindowGrip-1.0.0.dmg" download>Download for Mac <svg><use href="#arrow-down"/></svg></a><p class="download-meta">v1.0.0 <span>·</span> macOS 14+ <span>·</span> Apple silicon &amp; Intel</p><a class="release-note" href="#install-note">Signed and notarized by Apple <span aria-hidden="true">↗</span></a></div></section>
+  </main>
+
+  <footer class="footer wrap"><div class="footer-top"><a class="brand" href="#"><span class="brand-glyph" aria-hidden="true"><i></i></span>WindowGrip</a><span>A little utility. A tidier desktop.</span></div><div class="footer-bottom"><span>Made for the Mac. Free.</span><span>WindowGrip is an independent app, not affiliated with Apple. Mac and macOS are trademarks of Apple Inc.</span></div></footer>
+</body>
+</html>
