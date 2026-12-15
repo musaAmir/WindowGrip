@@ -1,9 +1,24 @@
-<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+<?xml version="1.0" standalone="yes"?>
+<!-- sparkle-sign-warning:
 IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
---><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+-->
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
         <title>WindowGrip</title>
         <sparkle:bundleIdentifier>com.amirmusa.windowgrip</sparkle:bundleIdentifier>
+        <item>
+            <title>1.0.1</title>
+            <pubDate>Tue, 15 Dec 2026 04:48:41 +0100</pubDate>
+            <link>https://windowgrip.vercel.app/</link>
+            <sparkle:version>3</sparkle:version>
+            <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# WindowGrip 1.0.1
+
+- WindowGrip's own Settings and About windows can now be moved, resized and snapped with your shortcuts, like every other window.
+]]></description>
+            <enclosure url="https://windowgrip.vercel.app/updates/WindowGrip-1.0.1.zip" length="5806857" type="application/octet-stream" sparkle:edSignature="PK0iyNul49kpTsRVO8TgPhJiGqzpAyU54YC5f+wFMMNShLwRmm9ihZwRk9o1fEF3vzJ4lK7d4+2aLHUj3rmeCA=="/>
+        </item>
         <item>
             <title>1.0.0</title>
             <pubDate>Tue, 15 Dec 2026 03:42:45 +0100</pubDate>
@@ -21,10 +36,11 @@ The first public release.
 - Optional snap zones with halves, quarters, fill and a resizable Center layout.
 - Open at login, and automatic update checks.
 ]]></description>
-            <enclosure url="https://windowgrip.vercel.app/updates/WindowGrip-1.0.0.zip" length="5798173" type="application/octet-stream" sparkle:edSignature="8sDOrzSpViuAfwZGPk57V7TEo2BM1qZTiOVA/NUTgODPLP4WLYRhECrVyquzy90cM20VhBmI5OGE6lpJFA4pDg=="></enclosure>
+            <enclosure url="https://windowgrip.vercel.app/updates/WindowGrip-1.0.0.zip" length="5798173" type="application/octet-stream" sparkle:edSignature="8sDOrzSpViuAfwZGPk57V7TEo2BM1qZTiOVA/NUTgODPLP4WLYRhECrVyquzy90cM20VhBmI5OGE6lpJFA4pDg=="/>
         </item>
     </channel>
-</rss><!-- sparkle-signatures:
-edSignature: T/cZTunvTp6La/5EyuL5ZjjbD1RSUmQQzDH6Dn1s/i9/Iw3lDYLMJCpB2h0nbtwL5MIBTsvFYThPwNpQ0wr5Cw==
-length: 1581
+</rss>
+<!-- sparkle-signatures:
+edSignature: SAUYaDUcJTrrbVhpgl/k/AIAUrrF76JDfQUvVV0VKumvEuLmpUqbRoUNnTmD/QKH8Sd7ssN+HgJ0sIYR1tFNCQ==
+length: 2436
 -->

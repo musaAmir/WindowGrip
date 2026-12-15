@@ -96,8 +96,9 @@ chmod -Rf go-w "$mount" || true
 sync
 hdiutil detach "$mount" >/dev/null
 
+# Older installers stay in place so links to them keep working.
 mkdir -p "$(dirname "$dmg")"
-rm -f "$(dirname "$dmg")"/WindowGrip-*.dmg
+rm -f "$dmg"
 hdiutil convert "$rw" -format UDZO -imagekey zlib-level=9 -o "$dmg" >/dev/null 2>&1
 codesign --force --timestamp --sign "$identity" "$dmg"
 xcrun notarytool submit "$dmg" --keychain-profile "$profile" --wait --output-format json > "$work/notary.json"
