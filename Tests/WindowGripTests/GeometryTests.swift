@@ -529,7 +529,7 @@ final class GeometryTests: XCTestCase {
         settings.setZone(.top, offers: .center, true)
         settings.setZone(.right, layout: nil)
 
-        let host = NSHostingView(rootView: SettingsView(settings: settings, loginItem: LoginItem()) {})
+        let host = NSHostingView(rootView: SettingsView(settings: settings, loginItem: LoginItem(), updates: UpdateController()) {})
         let window = NSWindow(
             contentRect: CGRect(x: 0, y: 0, width: 600, height: 1180), styleMask: [.titled], backing: .buffered, defer: false
         )

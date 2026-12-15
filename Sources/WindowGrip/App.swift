@@ -6,6 +6,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = SettingsModel()
     private let loginItem = LoginItem()
+    private let updates = UpdateController()
     private lazy var input = InputController(settings: settings)
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { self?.updateStatusMenu() }
         }
         input.start()
+        updates.start()
         updateStatusMenu()
         if !AXIsProcessTrusted() { showSettings() }
     }
@@ -55,6 +57,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(.separator())
         }
         menu.addItem(withTitle: "About WindowGrip", action: #selector(showAbout), keyEquivalent: "").target = self
+        let check = menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        check.target = self
+        check.isEnabled = updates.canCheckForUpdates
         let pause = menu.addItem(
             withTitle: settings.paused ? "Resume Gestures" : "Pause Gestures",
             action: #selector(togglePause), keyEquivalent: ""
@@ -70,13 +75,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.orderFrontStandardAboutPanel(nil)
     }
 
+    @objc private func checkForUpdates() {
+        updates.checkForUpdates()
+    }
+
     @objc private func togglePause() {
         settings.paused.toggle()
     }
 
     @objc private func showSettings() {
         if settingsWindow == nil {
-            let view = SettingsView(settings: settings, loginItem: loginItem) { [weak self] in
+            let view = SettingsView(settings: settings, loginItem: loginItem, updates: updates) { [weak self] in
                 self?.requestAccessibility()
             }
 

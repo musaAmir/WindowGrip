@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var settings: SettingsModel
     @ObservedObject var loginItem: LoginItem
+    @ObservedObject var updates: UpdateController
     let requestAccessibility: () -> Void
 
     var body: some View {
@@ -133,6 +134,15 @@ struct SettingsView: View {
                 } else if let error = loginItem.error {
                     loginNote("Couldn’t change this: \(error)", button: nil)
                 }
+                toggle(
+                    "Check for updates automatically",
+                    detail: "Look for a new version once a day. WindowGrip asks before installing anything.",
+                    value: Binding(
+                        get: { updates.automaticallyChecksForUpdates },
+                        set: { updates.setAutomaticallyChecksForUpdates($0) }
+                    )
+                )
+                .disabled(updates.startupError != nil)
                 toggle(
                     "Bring the window forward",
                     detail: "Raise the window when you start moving or resizing it.",
