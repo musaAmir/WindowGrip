@@ -4,7 +4,7 @@ WindowGrip is a macOS menu bar app for moving and resizing the window under your
 
 [Download the current Mac release](https://windowgrip.vercel.app/) · [Report a bug or suggest a feature](https://github.com/musaAmir/WindowGrip/issues/new/choose)
 
-The source on main previews 1.1.3. The website and in-app updater still offer 1.0.1, which uses Control–Command for Move and Option–Command for Resize by default.
+Version 1.1.3 supports Apple silicon and Intel Macs running macOS 14 or later. Existing installations keep their saved shortcuts.
 
 ![WindowGrip shortcut settings](Docs/Settings.png)
 
