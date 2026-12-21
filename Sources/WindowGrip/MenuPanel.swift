@@ -9,6 +9,7 @@ struct MenuPanel: View {
     @ObservedObject var updates: UpdateController
     let openSettings: () -> Void
     let requestAccessibility: () -> Void
+    let openFeedback: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -36,6 +37,9 @@ struct MenuPanel: View {
             VStack(spacing: 0) {
                 PanelButton(title: "Settings…", shortcut: "⌘,", action: openSettings)
                     .keyboardShortcut(",", modifiers: .command)
+                if FeedbackChannels.current != nil {
+                    PanelButton(title: "Send Feedback…", action: openFeedback)
+                }
                 PanelButton(title: "Check for Updates…", action: updates.checkForUpdates)
                     .disabled(!updates.canCheckForUpdates)
                 PanelButton(title: "Quit WindowGrip", shortcut: "⌘Q") { NSApp.terminate(nil) }

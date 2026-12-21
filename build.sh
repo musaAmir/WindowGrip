@@ -12,6 +12,7 @@ install -m 644 Info.plist "$app_dir/Contents/Info.plist"
 
 # Compile the Icon Composer icon into Assets.car, plus an .icns for older macOS.
 mkdir -p "$app_dir/Contents/Resources"
+install -m 644 website/feedback/config.json "$app_dir/Contents/Resources/Feedback.json"
 xcrun actool Icon/WindowGrip.icon --compile "$app_dir/Contents/Resources" \
     --platform macosx --minimum-deployment-target 14.0 --app-icon WindowGrip \
     --output-partial-info-plist "$PWD/.build/icon-info.plist" >/dev/null

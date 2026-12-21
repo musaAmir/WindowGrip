@@ -37,6 +37,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 // Lets the app open the window on a particular page.
 final class SettingsRouter: ObservableObject {
     @Published var page: SettingsPage
+    @Published var showFeedback = false
 
     init(page: SettingsPage = .general) {
         self.page = page
@@ -64,40 +65,46 @@ struct SettingsView: View {
             List(SettingsPage.allCases, selection: Binding(
                 get: { router.page }, set: { if let page = $0 { router.page = page } }
             )) { page in
-                Label {
-                    Text(page.title)
-                } icon: {
-                    SettingsIcon(symbol: page.symbol, tint: page.tint)
+                HStack(spacing: 10) {
+                    SettingsIcon(symbol: page.symbol, tint: page.tint, size: 19)
+                    Text(page.title).font(.system(size: 14))
                 }
+                .padding(.vertical, 3)
                 .tag(page)
             }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 190, max: 220)
+            .listStyle(.sidebar)
+            .contentMargins(.top, 10, for: .scrollContent)
+            .frame(minWidth: 182)
+            .navigationSplitViewColumnWidth(min: 182, ideal: 196, max: 230)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             Group {
                 switch router.page {
                 case .general: general
-                case .shortcuts: shortcuts
+                case .shortcuts: ShortcutSettings(settings: settings)
                 case .snapZones: snapZones
                 case .about: about
                 }
             }
-            .formStyle(.grouped)
             .navigationTitle(router.page.title)
+        }
+        .sheet(isPresented: $router.showFeedback) {
+            if let channels = FeedbackChannels.current {
+                FeedbackView(channels: channels)
+            }
         }
     }
 
     // MARK: General
 
     private var general: some View {
-        Form {
-            Section {
+        SettingsPageLayout {
+            SettingsGroup {
                 StatusRow(status: settings.status, paused: $settings.paused, requestAccessibility: requestAccessibility)
             }
-            Section("Startup") {
+            SettingsGroup("Startup") {
                 Toggle(isOn: Binding(get: { loginItem.isEnabled }, set: { loginItem.set($0) })) {
-                    Text("Open at login")
-                    Text("Start WindowGrip automatically when you log in.")
+                    SettingsLabel("Open at login", "Start WindowGrip automatically when you log in.")
                 }
                 if loginItem.status == .requiresApproval {
                     LabeledContent {
@@ -110,16 +117,18 @@ struct SettingsView: View {
                     Text("Couldn’t change this: \(error)").foregroundStyle(.secondary)
                 }
             }
-            Section("Updates") {
+            SettingsGroup("Updates") {
                 Toggle(isOn: Binding(
                     get: { updates.automaticallyChecksForUpdates },
                     set: { updates.setAutomaticallyChecksForUpdates($0) }
                 )) {
-                    Text("Check for updates automatically")
-                    Text("Once a day. WindowGrip asks before installing anything.")
+                    SettingsLabel("Check for updates automatically", "Once a day. WindowGrip asks before installing anything.")
                 }
                 .disabled(updates.startupError != nil)
-                LabeledContent("Version \(Self.version)") {
+                Divider()
+                HStack {
+                    Text("Version \(Self.version)")
+                    Spacer()
                     Button("Check Now", action: updates.checkForUpdates)
                         .disabled(!updates.canCheckForUpdates)
                 }
@@ -127,91 +136,47 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: Shortcuts
-
-    private var shortcuts: some View {
-        Form {
-            Section {
-                shortcutRow("Move", detail: "Point anywhere inside a window, hold the keys and move your pointer.",
-                            icon: "arrow.up.and.down.and.arrow.left.and.right", mode: .move)
-                shortcutRow("Resize", detail: "Point near the edge or corner you want to drag. From the middle, the bottom-right corner follows.",
-                            icon: "arrow.up.left.and.arrow.down.right", mode: .resize)
-            } header: {
-                Text("Gestures")
-            } footer: {
-                if let feedback = settings.shortcutFeedback {
-                    Text(feedback).foregroundStyle(.orange)
-                } else {
-                    Text("Click keys to add or remove them. Each gesture needs its own combination.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Section("Behavior") {
-                Toggle(isOn: $settings.raiseWindow) {
-                    Text("Bring the window forward")
-                    Text("Raise the window when you start moving or resizing it.")
-                }
-            }
-        }
-    }
-
-    private func shortcutRow(_ title: String, detail: String, icon: String, mode: GestureMode) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            SettingsIcon(symbol: icon, tint: .blue, size: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(detail)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 12)
-            ChordEditor(settings: settings, mode: mode, title: title)
-        }
-        .padding(.vertical, 2)
-    }
-
     // MARK: Snap zones
 
     @State private var selectedEdge: SnapEdge = .top
 
     private var snapZones: some View {
-        Form {
-            Section {
+        SettingsPageLayout {
+            SettingsGroup {
                 Toggle(isOn: $settings.snapping) {
-                    Text("Snap at screen edges")
-                    Text("Move a window to an edge or corner and let go to snap it into place.")
+                    SettingsLabel("Snap at screen edges", "Move a window to an edge or corner and let go to snap it into place.")
                 }
             }
             if settings.snapping {
-                Section {
-                    ZoneMap(zones: settings.zones, selected: $selectedEdge)
-                        .frame(height: 200)
-                        .padding(.vertical, 6)
-                    zoneEditor(selectedEdge)
-                } header: {
-                    Text("Edges and corners")
-                } footer: {
+                VStack(alignment: .leading, spacing: 10) {
+                    SettingsGroup("Edges and corners") {
+                        ZoneMap(zones: settings.zones, selected: $selectedEdge)
+                            .frame(height: 200)
+                            .padding(.vertical, 6)
+                        Divider()
+                        zoneEditor(selectedEdge)
+                    }
                     HStack {
-                        Text("Click an edge or corner to change what it offers.")
+                        Text("Choose an edge or corner to edit its layouts.")
                             .foregroundStyle(.secondary)
                         Spacer()
                         Button("Restore Defaults") { settings.resetZones() }
                             .disabled(settings.zones == .standard)
                     }
                 }
-                Section("Behavior") {
+                SettingsGroup("Behavior") {
                     sliderRow("Snap distance", value: $settings.snapDistance, range: SettingsModel.snapDistanceRange,
-                              step: 2, display: "\(Int(settings.snapDistanceValue)) pt",
-                              detail: "How close to an edge the pointer needs to be before the preview appears.")
+                              step: nil, display: "\(Int(settings.snapDistanceValue)) pt",
+                              detail: "Choose 4–300 points. A higher value shows the preview farther from the edge.")
+                    Divider()
                     sliderRow("Center size", value: Binding(
                         get: { settings.zones.centerScale }, set: { settings.setCenterScale($0) }
                     ), range: SnapZones.centerScaleRange, step: 0.05,
                               display: "\(Int((settings.zones.centerFraction * 100).rounded()))%",
                               detail: "How much of the display a window covers when it snaps to Center.")
+                    Divider()
                     Toggle(isOn: $settings.snapBetweenDisplays) {
-                        Text("Snap at edges between displays")
-                        Text("Treat sides shared with another display like outer edges.")
+                        SettingsLabel("Snap at edges between displays", "Treat sides shared with another display like outer edges.")
                     }
                 }
             }
@@ -222,20 +187,26 @@ struct SettingsView: View {
     private func zoneEditor(_ edge: SnapEdge) -> some View {
         let zone = settings.zones[edge]
         Toggle(isOn: Binding(get: { settings.zones[edge].enabled }, set: { settings.setZone(edge, enabled: $0) })) {
-            Text("Snap at the \(edge.title.lowercased())")
+            Text("Snap at the \(edge.title.lowercased())").frame(maxWidth: .infinity, alignment: .leading)
         }
-        Picker(selection: Binding(get: { settings.zones[edge].layout }, set: { settings.setZone(edge, layout: $0) })) {
-            Text("None").tag(SnapLayout?.none)
-            Divider()
-            ForEach(SnapLayout.allCases, id: \.self) { Text($0.title).tag(SnapLayout?.some($0)) }
-        } label: {
-            Text("Quick snap")
-            Text("Applied when you let go right away.")
+        Divider()
+        HStack {
+            SettingsLabel("Quick snap", "Applied when you let go right away.")
+            Picker(selection: Binding(get: { settings.zones[edge].layout }, set: { settings.setZone(edge, layout: $0) })) {
+                Text("None").tag(SnapLayout?.none)
+                Divider()
+                ForEach(SnapLayout.allCases, id: \.self) { Text($0.title).tag(SnapLayout?.some($0)) }
+            } label: {
+                Text("Quick snap")
+            }
+            .labelsHidden()
+            .fixedSize()
         }
         .disabled(!zone.enabled)
+        Divider()
         VStack(alignment: .leading, spacing: 8) {
             Text("Layouts in the picker")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 102), spacing: 8)], spacing: 8) {
                 ForEach(SnapLayout.allCases, id: \.self) { layout in
                     LayoutChip(layout: layout, isOn: zone.picker.contains(layout),
                                isQuickSnap: zone.layout == layout) {
@@ -249,7 +220,7 @@ struct SettingsView: View {
         .opacity(zone.enabled ? 1 : 0.5)
     }
 
-    private func sliderRow(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double,
+    private func sliderRow(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double?,
                            display: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -257,8 +228,15 @@ struct SettingsView: View {
                 Spacer()
                 Text(display).monospacedDigit().foregroundStyle(.secondary)
             }
-            Slider(value: value, in: range, step: step) { Text(title) }
-                .labelsHidden()
+            if let step {
+                Slider(value: value, in: range, step: step) { Text(title) }
+                    .labelsHidden()
+            } else {
+                // A native stepped slider would draw hundreds of tick marks.
+                Slider(value: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = $0.rounded() }),
+                       in: range) { Text(title) }
+                    .labelsHidden()
+            }
             Text(detail)
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -286,6 +264,9 @@ struct SettingsView: View {
             HStack(spacing: 10) {
                 Button("Check for Updates…", action: updates.checkForUpdates)
                     .disabled(!updates.canCheckForUpdates)
+                if FeedbackChannels.current != nil {
+                    Button("Send Feedback…") { router.showFeedback = true }
+                }
                 Link("Website", destination: URL(string: "https://windowgrip.vercel.app")!)
                     .buttonStyle(.bordered)
             }
@@ -305,6 +286,82 @@ struct SettingsView: View {
         let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = info?["CFBundleVersion"] as? String
         return build.map { "\(short) (\($0))" } ?? short
+    }
+}
+
+// The Shortcuts page. Also rendered on its own for the website.
+struct ShortcutSettings: View {
+    @ObservedObject var settings: SettingsModel
+
+    var body: some View {
+        SettingsPageLayout {
+            VStack(alignment: .leading, spacing: 10) {
+                SettingsGroup("Window shortcuts") {
+                    gesture("Move", icon: "arrow.up.and.down.and.arrow.left.and.right", mode: .move,
+                            detail: "Hold the keys and move the pointer anywhere inside a window.")
+                    Divider()
+                    gesture("Resize", icon: "arrow.up.left.and.arrow.down.right", mode: .resize,
+                            detail: "Start near an edge or corner, or in the middle to resize from the bottom right.")
+                }
+                Text(settings.shortcutFeedback ?? "Choose a different key combination for each gesture.")
+                    .foregroundStyle(settings.shortcutFeedback == nil ? Color.secondary : Color.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }
+
+            SettingsGroup("Behavior") {
+                Toggle(isOn: $settings.raiseWindow) {
+                    SettingsLabel("Bring the window forward", "Show it above other windows when you move or resize it.")
+                }
+            }
+        }
+    }
+
+    private func gesture(_ title: String, icon: String, mode: GestureMode, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
+                Text(title).font(.title3.weight(.semibold))
+                Spacer()
+                Text(ModifierKey.symbols(for: settings.chord(for: mode)))
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+
+            HStack(spacing: 8) {
+                ForEach(ModifierKey.allCases, id: \.self) { key in
+                    Toggle(isOn: Binding(
+                        get: { settings.chord(for: mode).contains(key.flag) },
+                        set: { on in
+                            if on != settings.chord(for: mode).contains(key.flag) {
+                                settings.toggle(key, for: mode)
+                            }
+                        }
+                    )) {
+                        HStack(spacing: 5) {
+                            if key != .function { Text(key.symbol).font(.system(size: 15)) }
+                            Text(key.rawValue)
+                        }
+                        .frame(minWidth: key == .command ? 82 : nil, maxWidth: key == .function ? 44 : .infinity)
+                        .lineLimit(1)
+                    }
+                    .toggleStyle(.button)
+                    .controlSize(.large)
+                    .accessibilityLabel("\(title) \(key.rawValue)")
+                }
+            }
+
+            Text(detail)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 3)
     }
 }
 
@@ -334,13 +391,13 @@ private struct StatusRow: View {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
+                .frame(width: 38, height: 38)
                 .background(status.tint.gradient, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(headline).font(.headline)
+                Text(headline).font(.title3.weight(.semibold))
                 Text(detail)
-                    .font(.callout)
+                    .font(.body)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -398,8 +455,6 @@ private struct ZoneMap: View {
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(Color.primary.opacity(0.05))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1))
                     .frame(width: screen.width, height: screen.height)
                     .offset(x: screen.minX)
 
@@ -408,7 +463,7 @@ private struct ZoneMap: View {
                         .frame(width: 54, height: 36)
                         .foregroundStyle(zones[selected].layout == nil ? Color.secondary.opacity(0.4) : Color.accentColor)
                     Text(selected.title).font(.headline)
-                    Text(summary(selected)).font(.caption).foregroundStyle(.secondary)
+                    Text(summary(selected)).font(.callout).foregroundStyle(.secondary)
                 }
                 .frame(width: screen.width, height: screen.height)
                 .offset(x: screen.minX)
@@ -465,8 +520,6 @@ private struct ZoneButton: View {
         Button(action: action) {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(fill)
-                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -497,9 +550,10 @@ private struct LayoutChip: View {
                     .frame(width: 30, height: 20)
                     .foregroundStyle(isOn ? Color.accentColor : Color.secondary)
                 Text(layout.title)
-                    .font(.caption)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .font(.callout)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .frame(minHeight: 30)
                     .foregroundStyle(isOn ? .primary : .secondary)
             }
             .frame(maxWidth: .infinity)
@@ -507,8 +561,6 @@ private struct LayoutChip: View {
             .padding(.horizontal, 4)
             .background(isOn ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04),
                         in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(isOn ? Color.accentColor.opacity(0.6) : Color.clear, lineWidth: 1))
             .overlay(alignment: .topTrailing) {
                 if isQuickSnap {
                     Image(systemName: "bolt.fill")

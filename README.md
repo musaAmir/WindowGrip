@@ -2,9 +2,15 @@
 
 WindowGrip is a macOS menu bar app for moving and resizing the window under your pointer with modifier keys. Snapping windows to the edges of each display is optional and off by default.
 
+[Download the current Mac release](https://windowgrip.vercel.app/) · [Report a bug or suggest a feature](https://github.com/musaAmir/WindowGrip/issues/new/choose)
+
+The source on main previews 1.1.3. The website and in-app updater still offer 1.0.1, which uses Control–Command for Move and Option–Command for Resize by default.
+
+![WindowGrip shortcut settings](Docs/Settings.png)
+
 ## Run locally
 
-Requires macOS 14 or later and Xcode 15.3 or later to build.
+Requires macOS 14 or later and Xcode 26 or later to build.
 
 ```sh
 ./build.sh
@@ -17,7 +23,7 @@ Open WindowGrip’s settings and enable it under **System Settings → Privacy &
 
 - **Move** with ⌥⌘ (Option and Command). Point anywhere inside a window, hold both keys, and move your pointer.
 - **Resize** with ⌃⌘ (Control and Command). Point near a window edge or corner before holding the keys to choose what moves. Starting in the center resizes from the bottom right.
-- **Snap** while moving, once **Snap at screen edges** is on in settings. Bring the pointer near the top to fill the usable display, a side for half, or a corner for a quarter. Release the modifiers to apply the preview. **Snap distance** in settings sets how close to the edge you need to be.
+- **Snap** while moving, once **Snap at screen edges** is on in settings. Bring the pointer near the top to fill the usable display, a side for half, or a corner for a quarter. Release the modifiers to apply the preview. Set **Snap distance** from 4 to 300 points to choose how far from an edge snapping starts.
 - **Choose a layout** from the picker that appears with the preview. Slide along the edge or over a layout before releasing. Sliding along an edge into a corner switches to the corner's layouts. The preview and the label under the picker always show where the window will land. Move back into the display to dismiss the picker and keep dragging.
 
   | Edge | Quick snap | Picker |
@@ -36,39 +42,22 @@ Open WindowGrip’s settings and enable it under **System Settings → Privacy &
 
 Use the menu bar item or the settings window to change modifiers, turn snapping on or off, raise the dragged window, or pause WindowGrip. If BetterTouchTool or Swift Shift uses the same chords, choose different chords or turn off the duplicate move and resize gestures.
 
-## Implementation
+## Feedback
 
-WindowGrip borrows Swift Shift’s responsiveness approach. The event tap passes events through, and a serial background worker applies the newest requested position so slow Accessibility writes do not queue up behind the pointer. The worker talks to the target app through macOS Accessibility. Actual movement speed depends on how quickly the target app handles those requests. [Swift Shift source](https://github.com/pablopunk/swiftshift)
+Use **Send Feedback** in the menu bar or **Settings → About** to open GitHub Issues. Review the report before posting and remove private information from screenshots.
 
-WindowGrip draws its own layout picker. BetterTouchTool documents its live snap menu as part of a drag it handles and exposes individual actions through scripting. An external entry point for that live menu is absent from the documented scripting interface. [BetterTouchTool snapping menus](https://docs.folivora.ai/docs/window-snapping/snapping-menus/) · [BetterTouchTool scripting](https://docs.folivora.ai/docs/scripting/overview/)
+The app and website share `website/feedback/config.json`. To offer email, set `email` to a public support address and rebuild the app. Sparkle and its dependencies are covered by [third-party notices](ThirdParty/Sparkle-LICENSE).
 
-```sh
-swift test
-```
+## Tests
 
-## Icon
-
-The app icon is an Icon Composer document at `Icon/WindowGrip.icon`. `build.sh` compiles it with `actool`, so it picks up the system's light, dark, and tinted styles. Exported 1024 px PNGs sit next to it for use elsewhere.
+Run `swift test` in a logged-in Mac desktop session and `node --test Tests/Website/feedback.test.cjs` for website feedback.
 
 ## Releasing
 
-`release.sh` builds a universal (Apple silicon + Intel) app, signs it with a Developer ID certificate, notarizes it with Apple, and packages `build/release/WindowGrip-<version>.dmg`. People can then open it without Gatekeeper warnings.
+The maintainer needs a Developer ID Application certificate, the original Sparkle signing key and a saved Apple notary profile. Increment both versions in `Info.plist` and add release notes before running the release script.
 
-One-time setup:
-
-1. Join the Apple Developer Program, then create a **Developer ID Application** certificate in Xcode > Settings > Accounts > Manage Certificates.
-2. Save notary credentials in your keychain (uses an app-specific password from appleid.apple.com):
-
-   ```bash
-   xcrun notarytool store-credentials windowgrip-notary
-   ```
-
-Each release: bump `CFBundleShortVersionString` and `CFBundleVersion` in `Info.plist`, then run:
-
-```bash
-WINDOWGRIP_NOTARY_PROFILE=windowgrip-notary ./release.sh
+```sh
+WINDOWGRIP_NOTARY_PROFILE=windowgrip-notary ./release.sh ReleaseNotes/1.1.3.md
 ```
 
-The script refuses to run without a Developer ID identity, and checks the result with `spctl`. Set `WINDOWGRIP_SKIP_NOTARIZE=1` to stop after signing.
-
-Users grant Accessibility once after installing. Updating to a new version signed with the same certificate keeps that access.
+Verify the stapled DMG, signed Sparkle archive and appcast in `website/` before deploying.

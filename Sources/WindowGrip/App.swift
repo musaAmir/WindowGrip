@@ -24,7 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let content = MenuPanel(
             settings: settings, loginItem: loginItem, updates: updates,
             openSettings: { [weak self] in self?.showSettings() },
-            requestAccessibility: { [weak self] in self?.requestAccessibility() }
+            requestAccessibility: { [weak self] in self?.requestAccessibility() },
+            openFeedback: { [weak self] in
+                self?.showSettings(page: .about)
+                self?.router.showFeedback = true
+            }
         )
         let host = NSHostingController(rootView: content)
         host.sizingOptions = .preferredContentSize
@@ -76,19 +80,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             let window = NSWindow(
-                contentRect: CGRect(x: 0, y: 0, width: 720, height: 540),
-                styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                contentRect: CGRect(x: 0, y: 0, width: 824, height: 570),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered, defer: false
             )
             window.title = "WindowGrip Settings"
-            window.titlebarAppearsTransparent = true
             window.toolbarStyle = .unified
             window.isReleasedWhenClosed = false
-            window.contentViewController = NSHostingController(rootView: view)
-            window.setContentSize(NSSize(width: 720, height: 540))
-            window.contentMinSize = NSSize(width: 640, height: 440)
+            let host = NSHostingController(rootView: view)
+            host.sizingOptions = []
+            window.contentViewController = host
+            window.setContentSize(NSSize(width: 824, height: 570))
+            window.contentMinSize = NSSize(width: 730, height: 490)
             window.center()
-            window.setFrameAutosaveName("WindowGripSettings.v2")
+            window.setFrameAutosaveName("WindowGripSettings.v3")
             settingsWindow = window
         }
         loginItem.refresh()

@@ -1,0 +1,11 @@
+.feedback{width:min(580px,calc(100% - 40px));margin:clamp(42px,8vh,96px) auto 80px}
+.feedback h1{font-size:clamp(38px,6vw,58px);letter-spacing:-.05em;line-height:1.04;margin:0}
+.feedback p{font-size:16px;line-height:1.55;color:#565852;margin:8px 0 22px}
+.feedback .intro{font-size:18px;margin:12px 0 32px}
+.feedback section{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:clamp(22px,5vw,36px);margin-top:16px}
+.feedback h2{font-size:23px;letter-spacing:-.03em;margin:0}
+.feedback label{font-size:15px;font-weight:600;display:block;margin-bottom:8px}
+.feedback select{border:1px solid #b9b9b2;background:var(--bg);color:var(--ink);font:inherit;border-radius:10px;padding:12px;width:100%;margin-bottom:20px}
+.feedback .manual{font-size:14px;margin:18px 0 0;overflow-wrap:anywhere}
+.feedback strong{user-select:all;color:var(--ink);font-weight:550}
+@media(max-width:500px){.header.wrap{width:calc(100% - 40px);gap:10px;font-size:13px}.feedback .button{width:100%}}

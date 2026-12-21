@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feedback · WindowGrip</title>
+  <link rel="icon" href="/assets/app-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/feedback/feedback.css">
+  <script defer src="/feedback/feedback.js"></script>
+</head>
+<body>
+  <header class="header wrap">
+    <a class="brand" href="/"><span class="brand-glyph" aria-hidden="true"><i></i></span>WindowGrip</a>
+    <a href="/">← Back to home</a>
+  </header>
+  <main class="feedback">
+    <h1>Send feedback</h1>
+    <p class="intro">Found a bug or have an idea for WindowGrip?</p>
+    <p id="unavailable" role="status">Feedback is currently unavailable. Please try again later.</p>
+    <section id="email" hidden>
+      <h2>Email the developer</h2>
+      <p>Write privately without a GitHub account. Review your draft and attach screenshots in your email app.</p>
+      <label for="topic">What’s this about?</label>
+      <select id="topic">
+        <option>Bug report</option>
+        <option>Feature request</option>
+        <option>General feedback</option>
+      </select>
+      <a id="draft" class="button">Open email draft ↗</a>
+      <p class="manual">Prefer webmail? Write to <strong id="address"></strong>.</p>
+    </section>
+    <section id="issues" hidden>
+      <h2>GitHub Issues</h2>
+      <p>Report a bug or suggest a feature publicly. Leave out personal details, especially in screenshots.</p>
+      <a id="tracker" class="button">Open GitHub Issues ↗</a>
+    </section>
+  </main>
+</body>
+</html>

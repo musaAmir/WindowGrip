@@ -1,0 +1,29 @@
+name: Bug report
+description: Tell us what went wrong in WindowGrip.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Remove personal details from screenshots and logs. For private feedback, use Send Feedback in WindowGrip.
+  - type: input
+    id: version
+    attributes:
+      label: WindowGrip version
+      description: Open Settings → About to find the version and build.
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce this?
+      description: Include the shortcut and affected app, and whether you use multiple displays.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true

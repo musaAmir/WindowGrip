@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest an improvement to WindowGrip.
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: This suggestion is public. For private feedback, use Send Feedback in WindowGrip.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Tell us where the current workflow gets in your way.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: How could WindowGrip help?
+    validations:
+      required: true

@@ -56,7 +56,7 @@ final class SettingsModel: ObservableObject {
     }
 
     // How close to a display edge, in points, the pointer must be to snap.
-    static let snapDistanceRange: ClosedRange<Double> = 4...60
+    static let snapDistanceRange: ClosedRange<Double> = 4...300
 
     @Published var snapDistance: Double {
         didSet { defaults.set(snapDistance, forKey: "snapDistance"); didChange?() }

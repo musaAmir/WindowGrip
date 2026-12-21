@@ -188,6 +188,30 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(SnapEdge.at(CGPoint(x: 70, y: 10), in: display, distance: 60), .topLeft)
     }
 
+    func testExtendedSnapDistanceAndSavedValues() throws {
+        let suite = "WindowGripTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsModel(defaults: defaults)
+        XCTAssertEqual(settings.snapDistanceValue, 20)
+        for distance in [60.0, 200.0, 300.0] {
+            settings.snapDistance = distance
+            let restored = SettingsModel(defaults: defaults)
+            XCTAssertEqual(restored.snapDistanceValue, distance)
+            var tracker = SnapTracker(displays: trackerDisplays(), distance: restored.snapDistanceValue, seams: true)
+            tracker.update(at: CGPoint(x: 720, y: distance + 1))
+            XCTAssertNil(tracker.candidate)
+            tracker.update(at: CGPoint(x: 720, y: distance))
+            XCTAssertEqual(tracker.candidate?.target?.layout, .fill)
+            tracker.update(at: CGPoint(x: 720, y: 450))
+            XCTAssertNil(tracker.candidate)
+        }
+        settings.snapDistance = 400
+        XCTAssertEqual(settings.snapDistanceValue, 300)
+        settings.snapDistance = 0
+        XCTAssertEqual(settings.snapDistanceValue, 4)
+    }
+
     private func trackerDisplays() -> [DisplayGeometry] {
         [DisplayGeometry(
             id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
@@ -548,6 +572,10 @@ final class GeometryTests: XCTestCase {
         guard let dir = ProcessInfo.processInfo.environment["WINDOWGRIP_SITE_ASSETS"] else {
             throw XCTSkip("Set WINDOWGRIP_SITE_ASSETS to render website images")
         }
+        // Show the default blue accent rather than this Mac's own accent color.
+        // AppKit reads it once, so set it before the app starts.
+        UserDefaults.standard.set(4, forKey: "AppleAccentColor")
+        defer { UserDefaults.standard.removeObject(forKey: "AppleAccentColor") }
         _ = NSApplication.shared
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         NSApp.applicationIconImage = NSImage(contentsOf: root.appendingPathComponent("Icon/WindowGrip-Default-1024.png"))
@@ -567,21 +595,23 @@ final class GeometryTests: XCTestCase {
             try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: out.appendingPathComponent(name))
         }
 
-        for (name, snapping, height) in [("shortcuts", false, 252.0)] {
+        do {
             let suite = "WindowGripTests.\(UUID().uuidString)"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let settings = SettingsModel(defaults: defaults)
             settings.setStatus(.active)
-            settings.snapping = snapping
             // An offscreen window is never key; render controls as they look in the active window.
-            let host = NSHostingView(rootView: SettingsView(settings: settings, loginItem: LoginItem(), updates: UpdateController()) {}
+            let host = NSHostingView(rootView: ShortcutSettings(settings: settings)
+                .formStyle(.grouped)
+                .scrollDisabled(true)
+                .frame(width: 600, height: 510)
                 .environment(\.controlActiveState, .key))
             host.appearance = NSAppearance(named: .aqua)
-            let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 600, height: height), styleMask: [.titled], backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 600, height: 510), styleMask: [.titled], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: .aqua)
             window.contentView = host
-            try write(host, "\(name).png")
+            try write(host, "shortcuts.png")
         }
 
         for (name, edge, selected) in [("picker-top", SnapEdge.top, 1), ("picker-corner", .topLeft, 0)] {
@@ -633,12 +663,12 @@ final class GeometryTests: XCTestCase {
             for page in SettingsPage.allCases {
                 let view = SettingsView(settings: settings, loginItem: loginItem, updates: updates,
                                         router: SettingsRouter(page: page)) {}
-                try render(view, size: CGSize(width: 720, height: page == .snapZones ? 1000 : 540),
+                try render(view, size: CGSize(width: 824, height: page == .snapZones ? 1300 : 570),
                            appearance: appearance, name: "\(page.rawValue)-\(scheme)")
             }
             let panel = MenuPanel(settings: settings, loginItem: loginItem, updates: updates,
-                                  openSettings: {}, requestAccessibility: {})
-            try render(panel, size: CGSize(width: 300, height: 330), appearance: appearance, name: "panel-\(scheme)")
+                                  openSettings: {}, requestAccessibility: {}, openFeedback: {})
+            try render(panel, size: CGSize(width: 300, height: 360), appearance: appearance, name: "panel-\(scheme)")
         }
     }
 }

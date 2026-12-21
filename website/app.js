@@ -34,8 +34,8 @@
 
   function chord() {
     const { ctrl, alt, shift, meta } = keys;
-    if (meta && alt && !ctrl && !shift) return 'move';
-    if (meta && ctrl && !alt && !shift) return 'resize';
+    if (meta && ctrl && !alt && !shift) return 'move';
+    if (meta && alt && !ctrl && !shift) return 'resize';
     return null;
   }
 
